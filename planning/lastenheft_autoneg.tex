@@ -1,0 +1,508 @@
+%% =====================================================================
+%% Lastenheft AutoNeg – Software zur Konvertierung kameradigitalisierter
+%% Filmnegative und Diapositive
+%% Übersetzen mit: pdflatex lastenheft_autoneg.tex (2x für Verzeichnisse)
+%% =====================================================================
+\documentclass[a4paper,11pt,parskip=half,toc=listof,headsepline]{scrartcl}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[ngerman]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[autostyle=true,german=quotes]{csquotes}
+\usepackage[a4paper,left=2.2cm,right=2.2cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{xltabular}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{lastpage}
+\usepackage{needspace}
+\usepackage[automark]{scrlayer-scrpage}
+\usepackage[hidelinks]{hyperref}
+
+%% ---------------------------------------------------------------------
+%% Projektdaten (hier anpassen)
+%% ---------------------------------------------------------------------
+\newcommand{\projekt}{AutoNeg}
+\newcommand{\auftraggeber}{N.\,N.}
+\newcommand{\dokversion}{0.6}
+\newcommand{\dokdatum}{05.11.2026}
+\newcommand{\dokstatus}{Entwurf zur Abstimmung}
+
+%% ---------------------------------------------------------------------
+%% Layout
+%% ---------------------------------------------------------------------
+\definecolor{kopf}{gray}{0.88}
+\pagestyle{scrheadings}
+\clearpairofpagestyles
+\ihead{Lastenheft -- \projekt}
+\ohead{Version \dokversion}
+\cfoot{Seite \thepage{} von \pageref{LastPage}}
+\setlist{itemsep=2pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+%% Anforderungstabelle: ID | Anforderung | Prio | Abnahmekriterium
+\newenvironment{reqtable}{%
+  \small
+  \xltabular{\textwidth}{@{}L{2.15cm} Y C{0.75cm} L{4.6cm}@{}}
+    \toprule
+    \rowcolor{kopf}\textbf{ID} & \textbf{Anforderung} & \textbf{Prio} & \textbf{Abnahmekriterium}\\
+    \midrule
+  \endfirsthead
+    \toprule
+    \rowcolor{kopf}\textbf{ID} & \textbf{Anforderung} & \textbf{Prio} & \textbf{Abnahmekriterium}\\
+    \midrule
+  \endhead
+    \multicolumn{4}{r}{\footnotesize\itshape Fortsetzung auf der nächsten Seite}\\
+  \endfoot
+  \endlastfoot
+}{\endxltabular}
+
+%% \req{ID}{Titel}{Beschreibung}{Prio}{Abnahmekriterium}
+\newcommand{\req}[5]{\mbox{#1} & \textbf{#2}\newline #3 & #4 & #5\\ \midrule}
+
+\newcommand{\TS}{Referenz-Testset~TS}
+\newcommand{\hf}{\textonehalf}
+%% Überschriften nicht allein am Seitenende stehen lassen
+\newcommand{\Section}{\needspace{18\baselineskip}\section}
+\newcommand{\Subsection}{\needspace{10\baselineskip}\subsection}
+
+\begin{document}
+
+%% =====================================================================
+%% Titelseite
+%% =====================================================================
+\begin{titlepage}
+  \centering
+  \vspace*{3cm}
+  {\Huge\bfseries Lastenheft\par}
+  \vspace{0.8cm}
+  {\Large Software zur Konvertierung kameradigitalisierter\\[2pt] Filmnegative und Diapositive\par}
+  \vspace{0.5cm}
+  {\large\projekt\par}
+  \vspace{2.5cm}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Dokument      & Lastenheft (Anforderungsspezifikation des Auftraggebers)\\
+    Version       & \dokversion\\
+    Status        & \dokstatus\\
+    Datum         & \dokdatum\\
+    Auftraggeber  & \auftraggeber\\
+    Orientierung  & DIN 69901-5, ISO/IEC/IEEE 29148, ISO/IEC 25010\\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \begin{flushleft}
+  \textbf{Änderungshistorie}\par\smallskip
+  \small
+  \begin{tabularx}{\textwidth}{@{}l l Y@{}}
+    \toprule
+    \textbf{Version} & \textbf{Datum} & \textbf{Änderung}\\
+    \midrule
+    0.1 & 16.10.2026 & Erstentwurf auf Basis der mündlichen Anforderungsaufnahme.\\
+    0.2 & 16.10.2026 & Einleitung, Quellenspalte sowie Abnahme, offene Punkte und Anhänge entfernt. Neu: RAW-Import aller gängigen Hersteller, S/W-Gradation nach Multigrade-Filterstufen, Zuschneiden und Drehen in der Bildbearbeitung, Bearbeitungsliste, Übertragen von Bearbeitungen auf Bilder und Stapel, Kontaktabzug, komprimierter DNG-Export, sofortiges Speichern, Anforderungen an Modularität und Erweiterbarkeit. Filmprofile nach Version~1.1 verschoben; automatische Staubentfernung für Version~1.1 geplant.\\
+    0.3 & 16.10.2026 & Mehrkernfähigkeit von Pipeline und Software präzisiert: NF-PERF-05 erweitert, neu NF-PERF-10 bis -12 und NF-ARC-16; ThreadSanitizer in NF-WART-02.\\
+    0.4 & 19.10.2026 & Speicherung ohne Datenbank: LF-DAT-01 und -04 präzisiert, neu LF-DAT-05 (schreibgeschützte Ordner) und LF-DAT-06 (Zuordnung nach Umbenennen).\\
+    0.5 & 19.10.2026 & Produktname AutoNeg festgelegt.\\
+    0.6 & \dokdatum & Abweichungen aus der Umsetzung eingearbeitet: C++23 und nur clang (D-01, D-02, RB-01, RB-05); GPU-Verarbeitung, Vulkan und KI-Inferenz nur als Schnittstelle, Umsetzung in Version~1.1 (D-03, D-04: NF-ARC-05 bis -08, NF-PERF-08, Versionsplanung); keine CI, Prüfung beim Build und mit CTest (D-08: NF-ARC-01 bis -03, NF-ARC-16, NF-WART-02); Multigrade-Kennwerte nach Ilford-Datenblatt (L-05: LF-KON-09); Import-Bildschirm, Filmtyp-Wahl und Abwahl einzelner Scans (K-M10-08, K-M10-12: LF-IMP-07, neu LF-IMP-09, LF-KON-01); Erkennung, Formathinweis, Bewertung und Schräglage (K-M10-10, -14, -16: LF-GEO-01, -03, neu LF-GEO-07); Basismessung (K-M10-13, -15, -17: LF-BAS-02 bis -04); Konvertieren als eigener Schritt und Autokonvertierung (K-M10-11, -13, -14: LF-KON-02, -05, neu LF-KON-14, -15); Beschnittwarnung entfällt (K-M10-12: LF-EDT-14); Bearbeitungsoptionen, Übernehmen und Rückgängig je Bild bzw.\ Leuchttisch (K-M10-12, -13: LF-LST-01, LF-BAT-02 bis -04, -06); Sternebewertung (K-M10-12: LF-BAT-10); Ansichten Leuchttisch/Entwickeln und Explorer-artige Auswahl (K-M10-12, -15: LF-UI-01, neu LF-UI-09, -10); Kommandozeile entfällt (K-M10-18: LF-BAT-11, NF-ARC-10); Speicherbudget unbegrenzt (K-M10-15: NF-PERF-12); Installer mit Inno Setup und selbstentpackendem Linux-Archiv (K-M10-06, K-M10-18: NF-PORT-05).\\
+    \bottomrule
+  \end{tabularx}
+  \end{flushleft}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+%% =====================================================================
+\Section{Ausgangssituation und Zielsetzung}
+%% =====================================================================
+
+\Subsection{Ausgangssituation}
+Der Auftraggeber digitalisiert analoge Filme -- Farbnegative, Schwarzweiß-Negative und gelegentlich Diapositive -- im Kamerascan-Verfahren: Der Film liegt auf einer Leuchtfläche und wird mit einer Digitalkamera und Makroobjektiv abfotografiert. Eingesetzt werden eine Sony-Kamera (ca.~61--64\,MP), eine Fujifilm-Kamera (ca.~26--40\,MP) sowie eine Hasselblad-Kamera (ca.~100\,MP). Darüber hinaus soll die Software RAW-Dateien aller gängigen Kamerahersteller verarbeiten.
+
+Die resultierenden RAW-Dateien zeigen ein Negativ und enthalten neben dem eigentlichen Bildfeld häufig Teile des unbelichteten Filmrands, des Filmhalters und der Leuchtfläche. Um ein fertiges Positiv zu erhalten, sind das Bildfeld zu bestimmen, die Färbung der Filmbasis (Orangemaske bei Farbnegativen, Grundschleier bei S/W-Negativen) herauszurechnen, das Bild zu invertieren sowie Tonwerte und Farben zu korrigieren. Die Negative werden anschließend zusammen mit einem gedruckten Kontaktabzug archiviert.
+
+Mit \emph{NegPy} (github.com/marcinz606/NegPy, Python, GPL-3.0) existiert eine quelloffene Anwendung für diese Aufgabe. Sie dient als funktionale Referenz. Ziel ist jedoch eine eigenständige, nativ kompilierte Anwendung.
+
+\Subsection{Ziele}
+\begin{description}[font=\normalfont\bfseries,leftmargin=1.2cm,style=sameline]
+  \item[Z1] Schnelle, weitgehend automatische Konvertierung von Kamerascans in fertige Positive.
+  \item[Z2] Reproduzierbare Ergebnisse; S/W-Gradation wie in der Dunkelkammer; ab Version~1.1 filmgerechte Ergebnisse durch Filmprofile.
+  \item[Z3] Hohe Verarbeitungsgeschwindigkeit auch bei Dateien mit 100\,MP.
+  \item[Z4] Lauffähigkeit unter Windows und Linux mit einheitlicher Oberfläche.
+  \item[Z5] Strikt modulare Architektur, in die GPU-gestützte und KI-basierte Verarbeitungsschritte ohne Umbau eingefügt werden können.
+  \item[Z6] Archivgerechte Dokumentation jeder Rolle durch einen druckfertigen Kontaktabzug.
+\end{description}
+
+\Subsection{Versionsplanung}
+\begin{small}
+\begin{tabularx}{\textwidth}{@{}l Y@{}}
+  \toprule
+  \rowcolor{kopf}\textbf{Version} & \textbf{Umfang}\\
+  \midrule
+  1.0 & Import, Bildfeld- und Basiserkennung, Konvertierung inkl.\ S/W-Gradation nach Multigrade-Filterstufen, Bildbearbeitung mit Zuschneiden und Drehen, Bearbeitungsliste, Rollen- und Stapelverarbeitung, Export, Kontaktabzug, modulare Architektur (Kapitel~\ref{sec:lf} und~\ref{sec:nf}).\\
+  1.1 & Filmprofile sowie eigenständige automatische Staubentfernung (Kapitel~\ref{sec:v11}); GPU-Verarbeitung (Vulkan-Backend, NF-PERF-08) und KI-Verarbeitungsschritte. Die Architektur von Version~1.0 sieht die dafür nötigen Schnittstellen bereits vor (NF-ARC-05 bis -07, NF-ARC-15).\\
+  \bottomrule
+\end{tabularx}
+\end{small}
+
+\Subsection{Abgrenzung (nicht Bestandteil von Version~1.0)}
+\begin{itemize}
+  \item Filmprofile und automatische Staubentfernung (geplant für Version~1.1).
+  \item GPU-Verarbeitung und KI-Verarbeitungsschritte (geplant für Version~1.1; in Version~1.0 nur die Schnittstellen).
+  \item Kommandozeilenprogramm (entfällt auf Wunsch des Auftraggebers, siehe LF-BAT-11).
+  \item Ansteuerung von Scannern oder Kameras (Tethering, Filmscanner-Treiber).
+  \item Bildverwaltung bzw.\ Katalogfunktionen (DAM) über die Rollen-/Ordnerebene hinaus.
+  \item Umfangreiche Bildbearbeitung (Ebenen, Masken, Composings); hierfür ist ein 16-bit- bzw.\ DNG-Export an externe Programme vorgesehen.
+  \item Infrarotbasierte Staubentfernung, da Kamerascans keinen IR-Kanal liefern; Version~1.1 sieht stattdessen eine rein bildbasierte Erkennung vor.
+  \item Cloud-, Online- und Mobilfunktionen.
+\end{itemize}
+
+%% =====================================================================
+\Section{Produkteinsatz}
+%% =====================================================================
+
+\Subsection{Zielgruppe}
+Primärnutzer ist der Auftraggeber selbst; darüber hinaus ambitionierte Analogfotografen, die Filme per Kamerascan digitalisieren. Fotografisches Grundwissen (Belichtung, Weißabgleich, Filmtypen) wird vorausgesetzt, Kenntnisse der Sensitometrie nicht.
+
+\Subsection{Anwendungsfälle}
+\begin{small}
+\begin{tabularx}{\textwidth}{@{}l L{3.6cm} Y@{}}
+  \toprule
+  \rowcolor{kopf}\textbf{ID} & \textbf{Anwendungsfall} & \textbf{Kurzbeschreibung}\\
+  \midrule
+  UC-01 & Einzelbild konvertieren & Scan öffnen, Bildfeld und Filmbasis automatisch erkennen, Filmtyp wählen, Ergebnis prüfen und exportieren.\\
+  UC-02 & Rolle konvertieren & Alle Scans eines Films gemeinsam verarbeiten: einheitliche Basis, Bearbeitungen kopieren und auf die ganze Rolle anwenden, Stapelexport.\\
+  UC-03 & Kontaktabzug erstellen & Rolle als klassischen Kontaktbogen ausgeben, drucken und zusammen mit den Negativen abheften.\\
+  UC-04 & Bild nachbearbeiten & Zuschneiden und Drehen, Belichtung, Gradation, Farbe anpassen, Staub manuell retuschieren; alle Änderungen in der Bearbeitungsliste prüfen und bei Bedarf mit einem Klick entfernen.\\
+  UC-05 & Bearbeitung fortsetzen & Zu einem späteren Zeitpunkt die gespeicherten Einstellungen wieder aufnehmen und ändern.\\
+  UC-06 & Filmprofil anwenden (v1.1) & Mitgeliefertes oder importiertes Profil mit einem Klick auf Bild oder Rolle anwenden.\\
+  UC-07 & Staub entfernen (v1.1) & Staub, Fusseln und Kratzer automatisch erkennen und rechnerisch entfernen lassen, Ergebnis prüfen.\\
+  \bottomrule
+\end{tabularx}
+\end{small}
+
+\Subsection{Typischer Arbeitsablauf}
+\begin{enumerate}
+  \item Ordner mit Scans einer Filmrolle öffnen; bei einer neuen Rolle erscheint der Import-Bildschirm.
+  \item Im Import-Bildschirm Filmtyp (Farbnegativ, S/W-Negativ, Dia) für die Rolle wählen und ggf.\ einzelne Scans abwählen; die Autokonvertierung ist standardmäßig eingeschaltet.
+  \item Auf dem Leuchttisch alle Bilder prüfen; bei Bedarf Bildfeld und Filmbasis per Schalter erkennen bzw.\ messen und konvertieren (einzeln oder für die Auswahl).
+  \item Konvertiertes Ergebnis prüfen, bei Bedarf Zuschnitt und Drehung korrigieren.
+  \item Nachbearbeitung durchführen; Bearbeitungen kopieren und auf weitere Bilder oder die ganze Rolle anwenden.
+  \item Bilder einzeln oder im Stapel exportieren.
+  \item Kontaktabzug drucken und mit den Negativen abheften.
+\end{enumerate}
+
+%% =====================================================================
+\Section{Mengengerüst und Einsatzumgebung}
+%% =====================================================================
+\begin{small}
+\begin{tabularx}{\textwidth}{@{}L{4.2cm} Y@{}}
+  \toprule
+  \rowcolor{kopf}\textbf{Merkmal} & \textbf{Ausprägung}\\
+  \midrule
+  Eigene Aufnahmekameras & Sony (ca.~61--64\,MP, ARW); Fujifilm (ca.~26--40\,MP, RAF, ggf.\ X-Trans-Sensor); Hasselblad (ca.~100\,MP, 3FR/FFF)\\
+  Weitere RAW-Formate & Alle gängigen Kamerahersteller (LF-IMP-01)\\
+  Maximale Bildgröße & ca.\ 11\,656 $\times$ 8\,742\,px $\approx$ 102\,MP\\
+  Arbeitsspeicher je Bildpuffer & 100\,MP $\times$ 3 Kanäle $\times$ 4\,Byte (float32) $\approx$ 1{,}2\,GB\\
+  RAW-Dateigröße & bis ca.\ 200\,MB je Datei\\
+  Filmtypen & Farbnegativ (C-41), S/W-Negativ, Diapositiv (E-6)\\
+  Filmformate & Kleinbild 24$\times$36\,mm; Mittelformat 6$\times$4{,}5, 6$\times$6, 6$\times$7, 6$\times$9; optional Halbformat und Panorama\\
+  Mengen & typisch 12--36 Bilder je Rolle; Ordner mit bis zu 500 Dateien\\
+  Betriebssysteme & Windows und Linux (Desktop, x86-64)\\
+  Referenz-Testset (TS) & Mind.\ 60 Scans aller eigenen Kameras, Filmtypen und Formate mit Soll-Annotation (Bildfeldgrenzen, Basisfarbe); ergänzt um Beispieldateien weiterer Hersteller. Grundlage der Abnahmekriterien.\\
+  \bottomrule
+\end{tabularx}
+\end{small}
+
+%% =====================================================================
+\Section{Funktionale Anforderungen Version 1.0}\label{sec:lf}
+%% =====================================================================
+Priorität: \textbf{M} = Muss (zwingend für die Abnahme), \textbf{S} = Soll (angestrebt, Verschiebung nur nach Absprache), \textbf{K} = Kann (bei verfügbarer Kapazität).
+
+\Subsection{Import und Dateiverwaltung (LF-IMP)}
+\begin{reqtable}
+\req{LF-IMP-01}{RAW-Import aller gängigen Hersteller}{Die Software muss RAW-Dateien aller gängigen Kamerahersteller öffnen, mindestens: Canon (CR2, CR3), Nikon (NEF), Sony (ARW), Fujifilm (RAF, inkl.\ X-Trans), Panasonic (RW2), OM System/Olympus (ORF), Pentax/Ricoh (PEF, DNG), Leica (DNG, RWL), Hasselblad (3FR, FFF), Phase One (IIQ) sowie DNG anderer Hersteller und Smartphones.}{M}{Je Hersteller mind.\ eine Datei eines aktuellen Modells wird fehlerfrei und ohne Demosaicing-Artefakte geöffnet.}
+\req{LF-IMP-02}{Eigene Kameras}{Die RAW-Dateien der eingesetzten Sony-, Fujifilm- und Hasselblad-Kameras (bis ca.\ 100\,MP) müssen vollständig unterstützt werden.}{M}{Alle Dateien des \TS{} werden fehlerfrei geöffnet.}
+\req{LF-IMP-03}{Nicht unterstützte Varianten}{Nicht unterstützte Kameramodelle oder Kompressionsvarianten einzelner Hersteller müssen erkannt und mit verständlichem Hinweis (z.\,B.\ Umweg über DNG) gemeldet werden.}{M}{Kein Absturz; Meldung nennt Kameramodell und Abhilfe.}
+\req{LF-IMP-04}{Aktualisierbare Kameraunterstützung}{Neue Kameramodelle sollen allein durch Aktualisierung der RAW-Dekodierbibliothek unterstützt werden; die Bibliothek ist über einen Adapter angebunden (NF-ARC-03).}{S}{Bibliothekswechsel ohne Änderung außerhalb des Adaptermoduls.}
+\req{LF-IMP-05}{TIFF-/JPEG-Import}{Die Software muss TIFF (8/16\,bit) und JPEG öffnen, z.\,B.\ für Scans von Flachbett- oder Filmscannern.}{M}{Testdateien beider Formate und Bittiefen werden korrekt angezeigt.}
+\req{LF-IMP-06}{Lineare Dekodierung}{RAW-Daten müssen linear (ohne Kamera-Tonkurve, ohne automatische Helligkeitsanpassung) mit mind.\ 16\,bit Genauigkeit dekodiert werden, da die Konvertierung im Dichteraum erfolgt.}{M}{Messwerte einer Graukeil-Aufnahme verlaufen proportional zur Belichtung (Abweichung von Linearität $\le$ 1\,\%).}
+\req{LF-IMP-07}{Ordneransicht}{Die Software muss einen Ordner öffnen und alle unterstützten Dateien als Miniaturen in einem Filmstreifen bzw.\ auf dem Leuchttisch (LF-UI-09) anzeigen. Beim Import einer neuen Rolle können einzelne Scans abgewählt werden (anfangs alle gewählt); abgewählte Scans gehören nicht zur Rolle und werden in der Rollendatei vermerkt.}{M}{Ordner mit 36 Scans wird vollständig dargestellt (Zeitvorgabe: NF-PERF-06).}
+\req{LF-IMP-08}{Drag \& Drop}{Dateien und Ordner können per Drag \& Drop geöffnet werden.}{K}{Funktion auf beiden Zielplattformen nachgewiesen.}
+\req{LF-IMP-09}{Import-Bildschirm und unveränderte Erstanzeige}{Neue Rollen zeigen die Scans zunächst unverändert (ohne Filmtyp werden nur filmunabhängige Schritte wie Orientierung, Drehung, Zuschnitt, Retusche und Leuchtflächenkorrektur gerechnet). Beim Öffnen einer Rolle ohne Filmtyp erscheint ein Import-Bildschirm: Die Wahl des Filmtyps ist Pflicht, die Autokonvertierung (LF-KON-15) ist wählbar und standardmäßig eingeschaltet; Abbrechen schließt die Rolle. Der Filmtyp wird in der Rollendatei gespeichert; bekannte Rollen öffnen direkt.}{M}{Neue Rolle zeigt den Import-Bildschirm; nach Wahl des Filmtyps öffnet dieselbe Rolle beim nächsten Mal ohne Import-Bildschirm.}
+\end{reqtable}
+
+\Subsection{Bildfelderkennung (LF-GEO)}
+\begin{reqtable}
+\req{LF-GEO-01}{Automatische Bildfelderkennung}{Die Software muss per Knopfdruck das belichtete Bildfeld innerhalb des Scans erkennen und als Zuschnitt vorschlagen (manuelle Nachbearbeitung: LF-EDT-01). Der automatische Zuschnitt liegt 1\,\% innerhalb des erkannten Bildfelds; der erkannte Rahmen wird danach zum Ziehen angezeigt. Bei Kleinbild dient die Perforation als Rückfall für die Geometrie.}{M}{In $\ge$ 90\,\% der Scans des \TS{} weicht jede erkannte Bildkante $\le$ 0{,}5\,\% der jeweiligen Kantenlänge von der Ground-Truth ab.}
+\req{LF-GEO-02}{Bereichsklassifikation}{Die Erkennung muss zwischen Leuchtfläche/Hintergrund, Filmhalter, unbelichtetem Filmrand und Bildfeld unterscheiden. Die Ergebnisse dienen auch der Basismessung (LF-BAS) und dem Kontaktabzug mit Filmrand (LF-KTA-03).}{M}{Für Scans mit sichtbarem Filmrand wird in $\ge$ 90\,\% der Fälle ein gültiger Filmrandbereich ermittelt.}
+\req{LF-GEO-03}{Automatische Schräglagenkorrektur}{Die Software soll eine Schräglage des Films bis zu einer einstellbaren Grenze (Standard 10$^\circ$) automatisch erkennen; das Ergebnis wird als Drehwinkel in das Zuschnitt- und Drehwerkzeug (LF-EDT-02) übernommen und bleibt dort änderbar.}{S}{Schräglagen bis $\pm$5$^\circ$ werden auf eine Restabweichung $\le$ 0{,}1$^\circ$ korrigiert.}
+\req{LF-GEO-04}{Sicherheitsrand}{Ein einstellbarer Innenabstand (0--10\,\%) zum erkannten Bildfeld soll den Zuschnitt verkleinern können, um unscharfe Bildränder zu entfernen.}{S}{Einstellung wirkt symmetrisch auf alle Kanten.}
+\req{LF-GEO-05}{Rückfallverhalten}{Schlägt die Erkennung fehl, muss die Software dies anzeigen und auf das volle Bild bzw.\ den letzten gültigen Zuschnitt zurückfallen.}{M}{Kein Absturz, verständlicher Hinweis im UI.}
+\req{LF-GEO-06}{Mehrere Bildfelder}{Mehrere Bildfelder in einem Scan (Filmstreifen) können erkannt und als getrennte Bilder behandelt werden.}{K}{Streifen mit 3 Kleinbildfeldern wird in 3 Bilder getrennt.}
+\req{LF-GEO-07}{Formathinweis und Bewertung der Erkennung}{Für die Bildfelderkennung soll ein bevorzugtes Format (24$\times$36, 18$\times$24, 24$\times$65, 6$\times$4{,}5, 6$\times$6, 6$\times$7, 6$\times$9) und dessen Lage vorgegeben werden können; weicht das Gefundene stark ab, wird mit dem Format neu eingepasst. Die Erkennung wird bewertet (u.\,a.\ Kontrast der Rahmenlinien, Format, Perforation, Scanrand, Schräglage, Größe, Lage gegenüber dem Hinweis, ungleichmäßiger Filmrand) und die Bewertung mit Hinweisen angezeigt.}{S}{Bewertung und Hinweise werden nach der Erkennung angezeigt; vorgegebenes Format wird berücksichtigt.}
+\end{reqtable}
+
+\Subsection{Filmbasis-Erkennung (LF-BAS)}
+\begin{reqtable}
+\req{LF-BAS-01}{Automatische Basismessung}{Die Software muss die Farbe bzw.\ Dichte der Filmbasis (Orangemaske bei Farbnegativ, Basis + Grundschleier bei S/W) automatisch in einem unbelichteten Filmbereich außerhalb des Bildfelds messen.}{M}{Je Kanal weicht der Messwert $\le$ 2\,\% von der manuellen Referenzmessung im \TS{} ab.}
+\req{LF-BAS-02}{Robuste Messung}{Die Messung muss Störungen wie Staub, Randbeschriftung (Bildnummern, DX-Code), Perforationslöcher, Lichtlecks und Leuchtfläche ausschließen (robuste Statistik, z.\,B.\ Median mit Ausreißerbehandlung). Ausreißer werden je Kanal und nach Farbton verworfen, nicht nur nach Helligkeit; ist der Anteil verworfener Messpunkte hoch, wird auf einen ungleichmäßigen Filmrand hingewiesen.}{M}{Testbilder mit Randbeschriftung erfüllen das Kriterium von LF-BAS-01.}
+\req{LF-BAS-03}{Visualisierung}{Der verwendete Messbereich muss als Überlagerung im Bild angezeigt werden können; er wird mit der Basis gespeichert und im ganzen, unbeschnittenen Bild gezeigt.}{M}{Messbereich ein-/ausblendbar.}
+\req{LF-BAS-04}{Manuelle Messung}{Die Basis muss alternativ manuell per Pipette bzw.\ Messrechteck bestimmt werden können; dies überschreibt die automatische Messung (Auto-Basis und manuelle Messung ersetzen sich gegenseitig). Perforation und Leuchtfläche im Messrechteck werden ausgeschlossen.}{M}{Manueller Wert wird übernommen und gespeichert.}
+\req{LF-BAS-05}{Rückfallebenen}{Ist kein Filmrand im Scan vorhanden, muss die Basis (a) aus einem anderen Bild derselben Rolle oder (b) aus einem gespeicherten, benannten Basiswert übernommen werden; (c) eine statistische Schätzung aus dem Bildinhalt soll angeboten werden. Ab Version~1.1 kommt (d) der Nominalwert des Filmprofils hinzu.}{M}{(a) und (b) funktionsfähig (Muss); (c) liefert im \TS{} visuell neutrale Ergebnisse (Soll).}
+\req{LF-BAS-06}{Basis für Rolle}{Eine gemessene Basis soll für alle Bilder einer Rolle übernommen und gesperrt werden können.}{S}{Änderung wirkt auf alle Bilder der Rolle.}
+\req{LF-BAS-07}{Leuchtflächen-Kalibrierung}{Mit einer Leeraufnahme der Leuchtfläche sollen ungleichmäßige Ausleuchtung (Flat-Field) und die Lichtfarbe korrigiert werden können; die Kalibrierung ist je Kombination aus Kamera und Leuchtfläche speicherbar und wiederverwendbar.}{S}{Helligkeitsabfall einer Leeraufnahme nach Korrektur $\le$ 2\,\% über das Bildfeld.}
+\end{reqtable}
+
+\Subsection{Konvertierung und Gradation (LF-KON)}
+\begin{reqtable}
+\req{LF-KON-01}{Filmtyp-Wahl}{Der Filmtyp muss wählbar sein: Farbnegativ (C-41), S/W-Negativ, Diapositiv (E-6). Er wird beim Import für die Rolle gewählt (LF-IMP-09) und bleibt für die Rolle sowie je Bild bzw.\ Auswahl änderbar. Die Bedienelemente folgen dem Filmtyp (Gradation nur bei S/W, Weißabgleich und Sättigung nicht bei S/W, Filmbasis nicht bei Dia); ohne Filmtyp sind Regler und Automatiken gesperrt.}{M}{Alle drei Modi wählbar; Wechsel wirkt sofort in der Vorschau.}
+\req{LF-KON-02}{Farbnegativ-Konvertierung}{Für Farbnegative muss die Basis kanalweise herausgerechnet und das Bild invertiert werden. Die Berechnung erfolgt im Dichteraum (logarithmisch) je Farbkanal. Die Umkehrung erfolgt erst durch den Schritt \enquote{Konvertieren} (LF-KON-14).}{M}{Graufeld eines Testnegativs ist nach Konvertierung ohne manuelle Korrektur neutral ($\Delta E_{00} \le$ 3).}
+\req{LF-KON-03}{S/W-Konvertierung}{S/W-Negative müssen unter Berücksichtigung von Basis und Grundschleier invertiert und als Graustufenbild ausgegeben werden; die Gewichtung der Farbkanäle soll wählbar sein.}{M}{Ergebnis ohne Farbstich (Kanäle identisch).}
+\req{LF-KON-04}{Dia-Verarbeitung}{Diapositive müssen ohne Inversion und ohne Basiskorrektur verarbeitet werden; Weißabgleich und Tonwertkorrektur stehen zur Verfügung.}{M}{Dia-Testbild entspricht visuell dem Original auf der Leuchtfläche.}
+\req{LF-KON-05}{Automatische Tonwertgrenzen}{Schwarz- und Weißpunkt sollen kanalweise automatisch aus der Dichte im Bildfeld bestimmt werden; der Anteil zu beschneidender Pixel ist einstellbar (z.\,B.\ 0--2\,\%). Alternativ werden die Tonwertgrenzen aus einer gespeicherten Filmvorgabe übernommen.}{M}{Beschnittanteil im Ergebnis entspricht der Einstellung $\pm$ 0{,}1\,\%-Punkte.}
+\req{LF-KON-06}{Automatische Farbneutralisierung}{Ein verbleibender Farbstich soll automatisch neutralisiert werden können (abschaltbar).}{S}{Funktion im \TS{} wirksam, Ergebnis reproduzierbar.}
+\req{LF-KON-07}{Gleitkomma-Verarbeitung}{Die gesamte Verarbeitung muss intern in mind.\ 32-bit-Gleitkomma erfolgen.}{M}{Nachweis im Code-Review; kein Banding in Verlaufstests (NF-QUAL-01).}
+\req{LF-KON-08}{Vorher/Nachher}{Ein Vergleich von Original-Negativ und Ergebnis (umschaltbar oder geteilt) soll möglich sein.}{S}{Umschalten per Taste.}
+\req{LF-KON-09}{S/W-Gradation nach Multigrade-Filterstufen}{Die Gradation von S/W-Bildern muss wie die Ilford-Multigrade-Filter am Vergrößerer eingestellt werden: Stufen 00, 0, \hf, 1, 1\hf, 2, 2\hf, 3, 3\hf, 4, 4\hf\ und 5 sowie \enquote{ohne Filter} (entspricht etwa Stufe~2). Jede Stufe bildet die Kennlinie des Papiers mit Fuß, geradem Teil und Schulter nach; Bedienung über Stufenschalter oder rastenden Regler.}{M}{Alle 12 Stufen wählbar; Kennlinien entsprechen den veröffentlichten Ilford-Daten (ISO-R-Wert je Stufe, Toleranz $\pm$10). Grundlage ist das Datenblatt Ilford MULTIGRADE IV RC DeLuxe (ISO 6846); die dort fehlenden Halbstufen werden linear interpoliert.}
+\req{LF-KON-10}{Belichtungsausgleich beim Stufenwechsel}{Beim Wechsel der Gradationsstufe muss die Mitteltondichte erhalten bleiben, wie es Ilford für die Filter 00 bis 3\hf\ vorsieht. Für die Stufen 4 bis 5, die am Vergrößerer etwa die doppelte Belichtung erfordern, gleicht die Software automatisch aus; optional ist das reale Verhalten zuschaltbar.}{M}{Dichte eines Mittelgrau-Referenzfelds ändert sich beim Stufenwechsel um $\le$ 0{,}05\,D.}
+\req{LF-KON-11}{Zwischenstufen}{Zur Feinabstimmung sollen Werte zwischen den Filterstufen in Zehntelschritten einstellbar sein.}{S}{Schrittweite 0{,}1 Stufe; Kennlinie verläuft stetig.}
+\req{LF-KON-12}{Split-Grade}{Analog zur Split-Grade-Technik sollen zwei Teilbelichtungen mit Stufe~00 (Lichter) und Stufe~5 (Schatten) mit getrennt einstellbaren Anteilen kombiniert werden können.}{S}{Beide Anteile unabhängig regelbar; Ergebnis entspricht der Überlagerung beider Kennlinien.}
+\req{LF-KON-13}{Gradation Farbe}{Für Farbnegative kann eine Kennlinie mit Fuß, geradem Teil und Schulter in mind.\ drei Kontraststufen gewählt werden.}{K}{Mind.\ 3 wählbare Stufen.}
+\req{LF-KON-14}{Konvertieren als eigener Schritt}{Ein Negativ wird erst umgekehrt, wenn der Schritt \enquote{Konvertieren} eingetragen ist; die Wahl des Filmtyps oder eine bekannte Filmbasis allein verändert das Bild nicht. Auto-Bildfeld, Auto-Basis, Basis messen und Konvertieren sind Schalter: Einschalten trägt den Schritt ein (sichtbar hervorgehoben), erneutes Klicken entfernt ihn. Jede Automatik führt nur ihren eigenen Schritt aus.}{M}{Negativ ohne Schritt \enquote{Konvertieren} bleibt der unveränderte Scan; Ein- und Ausschalten jedes Schalters wirkt sofort in der Vorschau.}
+\req{LF-KON-15}{Autokonvertierung}{Eine Autokonvertierung führt Bildfelderkennung, Basismessung, Tonwertgrenzen und Konvertieren in einem Schritt aus und blendet die Einzelschritte aus. Sie ist beim Import standardmäßig eingeschaltet.}{S}{Neue Rolle mit eingeschalteter Autokonvertierung wird ohne weitere Interaktion konvertiert.}
+\end{reqtable}
+
+\Subsection{Bildbearbeitung (LF-EDT)}
+\begin{reqtable}
+\req{LF-EDT-01}{Zuschneiden}{Zuschnitt über Anfasser; das automatisch erkannte Bildfeld (LF-GEO-01) dient als Ausgangspunkt. Feste Seitenverhältnisse (u.\,a.\ 3:2, 4:3, 1:1, 5:4, 7:6, 65:24, frei) und Tausch Hoch-/Querformat müssen wählbar sein.}{M}{Alle Seitenverhältnisse wählbar; Anfasser rasten im gewählten Verhältnis ein.}
+\req{LF-EDT-02}{Drehen im Zuschnittwerkzeug}{Im Zuschnittwerkzeug muss das Bild gedreht werden können: in 90$^\circ$-Schritten per Schaltfläche oder Taste, stufenlos im Bereich $\pm$45$^\circ$ per Regler oder durch Ziehen außerhalb des Zuschnittrahmens sowie durch Begradigen (Linie entlang Horizont oder Kante ziehen). Beim Drehen wird ein Hilfsraster eingeblendet; der Zuschnitt wird so angepasst, dass keine leeren Ecken entstehen (abschaltbar).}{M}{90$^\circ$-Drehung verlustfrei; Auflösung stufenlos $\le$ 0{,}05$^\circ$; Begradigen mit Restfehler $\le$ 0{,}1$^\circ$.}
+\req{LF-EDT-03}{Spiegeln}{Horizontales und vertikales Spiegeln, z.\,B.\ für seitenverkehrt (Emulsionsseite oben) gescannte Negative.}{M}{Funktion verlustfrei und in der Vorschau sofort sichtbar.}
+\req{LF-EDT-04}{Belichtung}{Regler für Belichtung (in Blendenstufen).}{M}{Bereich mind.\ $\pm$3\,EV.}
+\req{LF-EDT-05}{Kontrast}{Regler für Kontrast (bei S/W ergänzend zur Gradation nach LF-KON-09).}{M}{Wirkung um einstellbaren Mittelpunkt.}
+\req{LF-EDT-06}{Weißabgleich}{Regler für Farbtemperatur und Tönung sowie Pipette für Graupunkt.}{M}{Pipette neutralisiert gewähltes Feld ($\Delta E_{00} \le$ 1).}
+\req{LF-EDT-07}{Lichter und Tiefen}{Getrennte Regler für Lichter und Tiefen.}{S}{Keine Halos bei Standardeinstellungen.}
+\req{LF-EDT-08}{Tonwerte und Kurven}{Schwarz-/Weißpunkt sowie Gradationskurve gesamt und je Kanal.}{M}{Kurve mit mind.\ 16 Stützpunkten editierbar.}
+\req{LF-EDT-09}{Sättigung}{Regler für Sättigung und Dynamik (Vibrance).}{S}{--}
+\req{LF-EDT-10}{Schärfen}{Unscharf maskieren mit Stärke, Radius und Schwellwert.}{S}{--}
+\req{LF-EDT-11}{Rauschminderung}{Einfache Rausch- bzw.\ Kornminderung.}{K}{--}
+\req{LF-EDT-12}{Manuelle Staubretusche}{Manuelle Retusche von Staub und Kratzern per Reparaturpinsel (automatische Erkennung: Version~1.1, LF-STB).}{S}{Retuschierte Stelle bei 100\,\% ohne sichtbaren Rand.}
+\req{LF-EDT-13}{Histogramm}{Live-Histogramm (RGB und Luminanz) des Ergebnisses.}{M}{Aktualisierung synchron zur Vorschau.}
+\req{LF-EDT-14}{Beschnittwarnung}{\emph{Entfällt in 1.0 (Wunsch des Auftraggebers).} Eine Hervorhebung beschnittener Lichter und Tiefen im Bild gibt es nicht; der Beschnitt bleibt im Histogramm (LF-EDT-13) sichtbar.}{--}{--}
+\req{LF-EDT-15}{Rückgängig/Wiederholen}{Unbegrenztes Rückgängig/Wiederholen innerhalb einer Sitzung; auch das Entfernen eines Eintrags der Bearbeitungsliste ist rückgängig zu machen.}{M}{Mind.\ 100 Schritte nachgewiesen.}
+\req{LF-EDT-16}{Zurücksetzen}{Einzelne Regler (z.\,B.\ per Doppelklick), Gruppen und das gesamte Bild zurücksetzen.}{S}{--}
+\end{reqtable}
+
+\Subsection{Bearbeitungsliste (LF-LST)}
+\begin{reqtable}
+\req{LF-LST-01}{Tabelle aller Änderungen}{Alle Änderungen am Bild -- Konvertierungsschritte (Filmtyp, Basis, Inversion, Gradation), Geometrie (Zuschnitt, Drehung, Spiegelung), Bearbeitungen und Retusche -- müssen in einer Tabelle neben dem Bild angezeigt werden. In der Oberfläche heißt die Liste \enquote{Bearbeitungsoptionen}; mehrere Einträge können markiert und gemeinsam in einem Schritt rückgängig gemacht oder kopiert werden.}{M}{Jede Funktion aus LF-BAS, LF-KON, LF-EDT erzeugt bei Anwendung einen Eintrag.}
+\req{LF-LST-02}{Jede Änderungsart nur einmal}{Jede Art von Änderung darf nur einmal in der Tabelle erscheinen. Wiederholte Änderungen derselben Art aktualisieren den bestehenden Eintrag (z.\,B.\ fünfmal Belichtung ändern ergibt eine Zeile \enquote{Belichtung +0{,}7\,EV}); Retuschen werden zusammengefasst (\enquote{Staubretusche, 12 Stellen}).}{M}{Keine doppelten Änderungsarten nach beliebiger Bedienfolge.}
+\req{LF-LST-03}{Entfernen mit einem Klick}{Jeder Eintrag muss mit einem Klick entfernt werden können; die Änderung wird dann vollständig auf den Neutralzustand zurückgesetzt. Dies gilt auch für Konvertierungsschritte.}{M}{Vorschau aktualisiert innerhalb NF-PERF-01; Ergebnis identisch zu einem Bild, auf das die Änderung nie angewendet wurde.}
+\req{LF-LST-04}{Reihenfolge}{Die Einträge erscheinen in der tatsächlichen Verarbeitungsreihenfolge der Pipeline, nicht chronologisch.}{M}{Reihenfolge entspricht der dokumentierten Pipeline.}
+\req{LF-LST-05}{Inhalt der Einträge}{Jeder Eintrag zeigt Name, aktuellen Wert bzw.\ Zusammenfassung und Herkunft (automatisch, manuell, übernommen von Bild~X).}{S}{Alle drei Angaben vorhanden.}
+\req{LF-LST-06}{Vorübergehend ausblenden}{Einträge sollen per Schalter vorübergehend deaktiviert werden können, ohne sie zu löschen (Vergleich mit/ohne).}{S}{Ein-/Ausschalten ohne Werteverlust.}
+\req{LF-LST-07}{Auswahl als Kopiervorlage}{Einträge können in der Tabelle ausgewählt und als Grundlage für das Übertragen auf andere Bilder verwendet werden (LF-BAT-03).}{M}{Nur ausgewählte Einträge werden übertragen.}
+\end{reqtable}
+
+\Subsection{Rollen- und Stapelverarbeitung (LF-BAT)}
+\begin{reqtable}
+\req{LF-BAT-01}{Rollenweite Einstellungen}{Filmtyp, Basis und Grundeinstellungen sollen für eine Rolle gemeinsam festgelegt werden; Einzelbilder können abweichen.}{S}{Einzelbildabweichung bleibt bei Rollenänderung erhalten.}
+\req{LF-BAT-02}{Bearbeitungen kopieren und einfügen}{Alle Bearbeitungen und Konvertierungseinstellungen eines Bildes müssen kopiert und auf ein anderes Bild, eine Mehrfachauswahl oder eine ganze Rolle bzw.\ einen Stapel eingefügt werden können. Kopierte Bearbeitungsoptionen lassen sich mit einem Klick auf die Auswahl oder alle Bilder übernehmen (ohne bildbezogene Einträge, LF-BAT-04).}{M}{Einfügen auf 36 Bilder in einem Vorgang; Ergebnis identisch zu manueller Einzelanwendung.}
+\req{LF-BAT-03}{Selektives Übertragen}{Beim Kopieren muss wählbar sein, welche Einträge der Bearbeitungsliste übertragen werden (einzeln oder nach Gruppen: Konvertierung, Geometrie, Ton, Farbe, Retusche).}{M}{Nicht gewählte Einträge des Zielbilds bleiben unverändert.}
+\req{LF-BAT-04}{Bildbezogene Einträge}{Bildbezogene Einträge (Zuschnitt, Feindrehung, gemessene Basis, Tonwertgrenzen, Retusche) sind beim Kopieren standardmäßig abgewählt. Statt der Werte soll alternativ die Automatik auf dem Zielbild neu ausgeführt werden können (z.\,B.\ Bildfelderkennung je Bild); automatisch ermittelte Einträge werden beim Übernehmen je Bild neu berechnet statt kopiert.}{S}{Option \enquote{Werte übernehmen} bzw.\ \enquote{neu erkennen} je Eintrag wählbar.}
+\req{LF-BAT-05}{Synchronisieren}{Änderungen am aktiven Bild sollen optional gleichzeitig auf alle ausgewählten Bilder wirken.}{S}{Synchronisierung ein-/ausschaltbar; Status sichtbar.}
+\req{LF-BAT-06}{Übertragung rückgängig machen}{Ein Einfügen auf mehrere Bilder muss in einem Schritt rückgängig gemacht werden können. Rückgängig und Wiederholen wirken in der Ansicht Entwickeln nur auf das aktive Bild, auf dem Leuchttisch nur auf die dort ausgeführten Aktionen auf mehrere Bilder; danach einzeln geänderte Bilder behalten ihren Stand.}{M}{Ein Rückgängig-Schritt stellt alle Zielbilder wieder her.}
+\req{LF-BAT-07}{Bearbeitungsvorlagen}{Eine Auswahl von Einträgen soll als benannte Vorlage gespeichert und später auf Bilder oder Stapel angewendet werden können.}{S}{Vorlage überdauert Neustart.}
+\req{LF-BAT-08}{Stapelerkennung}{Bildfeld- und Basiserkennung sollen für alle ausgewählten Bilder in einem Vorgang ausgeführt werden.}{S}{36 Bilder ohne weitere Interaktion verarbeitet.}
+\req{LF-BAT-09}{Stapelexport}{Export mehrerer Bilder im Hintergrund mit Fortschrittsanzeige und Abbruchmöglichkeit.}{M}{UI bleibt bedienbar (NF-PERF-04); Abbruch hinterlässt keine defekten Dateien.}
+\req{LF-BAT-10}{Auswahl/Bewertung}{Bilder können als \enquote{behalten} oder \enquote{verwerfen} markiert und gefiltert werden; zusätzlich ist eine Bewertung mit 0--5 Sternen möglich (Tasten 0--5, gespeichert in der Begleitdatei).}{K}{--}
+\req{LF-BAT-11}{Kommandozeile}{\emph{Entfällt in 1.0 (Wunsch des Auftraggebers).} Ein Kommandozeilenprogramm wird nicht bereitgestellt.}{--}{--}
+\end{reqtable}
+
+\Subsection{Export (LF-EXP)}
+\begin{reqtable}
+\req{LF-EXP-01}{TIFF 16\,bit}{Export als TIFF mit 16\,bit je Kanal (unkomprimiert oder verlustfrei komprimiert).}{M}{Datei in gängigen Editoren (z.\,B.\ GIMP, Photoshop) korrekt lesbar.}
+\req{LF-EXP-02}{JPEG}{Export als JPEG (8\,bit) mit einstellbarer Qualität.}{M}{--}
+\req{LF-EXP-03}{Weitere Formate}{Export als PNG (16\,bit) und JPEG XL (auch verlustfrei mit 16\,bit).}{K}{--}
+\req{LF-EXP-04}{Komprimiertes DNG zur Weiterbearbeitung}{Als speichersparende Alternative zum TIFF kann das konvertierte Positiv als lineares DNG (demosaiced, linearer großer Farbraum) mit moderner Kompression exportiert werden, z.\,B.\ DNG~1.7 mit JPEG-XL-Kompression (verlustfrei oder visuell verlustfrei). Andere RAW-Konverter behandeln die Datei wie ein RAW (Weißabgleich, Belichtung). Ein echtes Sensor-RAW ist nach der Konvertierung technisch nicht mehr möglich.}{K}{Datei öffnet in Lightroom Classic, darktable und RawTherapee; verlustfrei $\le$ 50\,\% der Größe eines unkomprimierten 16-bit-TIFF.}
+\req{LF-EXP-05}{Farbraum und ICC}{Wahl des Ausgabefarbraums (mind.\ sRGB, Adobe RGB, ProPhoto RGB); das ICC-Profil wird eingebettet.}{M}{Eingebettetes Profil von Fremdsoftware erkannt.}
+\req{LF-EXP-06}{Skalierung}{Ausgabegröße über lange Kante, Prozentwert oder Auflösung festlegbar.}{S}{--}
+\req{LF-EXP-07}{Dateinamen}{Dateinamensschema mit Platzhaltern (z.\,B.\ Originalname, Rolle, Bildnummer, Filmname).}{S}{Keine Überschreibung ohne Rückfrage.}
+\req{LF-EXP-08}{Metadaten}{EXIF-Daten der Aufnahme sollen übernommen und Filmangaben (Film, Format, ISO) ergänzt werden.}{S}{Metadaten in Fremdsoftware lesbar.}
+\req{LF-EXP-09}{Graustufenexport}{S/W-Bilder sollen als einkanalige Graustufendateien exportiert werden können.}{S}{--}
+\req{LF-EXP-10}{Exportvorlagen}{Exporteinstellungen können als benannte Vorlagen gespeichert werden.}{K}{--}
+\end{reqtable}
+
+\Subsection{Kontaktabzug (LF-KTA)}
+\begin{reqtable}
+\req{LF-KTA-01}{Klassischer Kontaktabzug}{Die Software muss für eine Rolle (oder eine Auswahl) einen klassischen Kontaktabzug erzeugen: alle Bilder in Aufnahmereihenfolge, angeordnet in Streifen wie in der Negativhülle. Der Abzug ist für den Druck bestimmt und wird zusammen mit den Negativen abgeheftet.}{M}{36er-Rolle erzeugt einen vollständigen Bogen in korrekter Reihenfolge.}
+\req{LF-KTA-02}{Anordnung nach Filmformat}{Bilder je Streifen und Streifenanzahl sind je Filmformat passend zu gängigen Negativhüllen voreingestellt (z.\,B.\ Kleinbild 6 Bilder je Streifen, 6$\times$6 3 Bilder je Streifen) und frei änderbar.}{M}{Voreinstellungen für alle Formate des Mengengerüsts vorhanden.}
+\req{LF-KTA-03}{Darstellung mit Filmrand}{Wahlweise klassisch mit Filmrand, Perforation und Randbeschriftung (ungeschnittenes Bildfeld) oder zugeschnitten.}{M}{Beide Varianten wählbar; Standard: mit Filmrand.}
+\req{LF-KTA-04}{Bildinhalt}{Wahlweise \enquote{wie bearbeitet} (aktuelle Einstellungen je Bild) oder \enquote{einheitlich} wie in der Dunkelkammer: gleiche Belichtung und Gradation für alle Bilder, sodass Belichtungsunterschiede der Negative sichtbar bleiben.}{S}{Beide Modi wählbar.}
+\req{LF-KTA-05}{Beschriftung}{Kopfzeile mit Rollennummer, Film, Empfindlichkeit/EI, Entwicklung, Datum, Kamera und freier Notiz; Bildnummer an jedem Feld.}{M}{Alle Felder befüllbar und im Druck lesbar ($\ge$ 7\,pt).}
+\req{LF-KTA-06}{Druckformat und Ausgabe}{Seitenformat A4 (weitere: A3, Letter) im Hoch- oder Querformat; Ausgabe als druckfertiges PDF mit mind.\ 300\,dpi und eingebettetem ICC-Profil sowie direkter Druck über den Systemdruckdialog.}{M}{PDF in gängigen Betrachtern korrekt; Druck auf beiden Plattformen nachgewiesen.}
+\req{LF-KTA-07}{Heftrand}{Ein einstellbarer Heftrand (Standard 25\,mm) an der Bindungsseite verhindert, dass beim Lochen Bildinhalt oder Beschriftung verloren gehen; optionale Lochmarkierung.}{M}{Kein Inhalt innerhalb des Heftrands.}
+\req{LF-KTA-08}{Maßstab 1:1}{Optional werden die Bilder in Originalgröße des Negativs gedruckt, sofern das Seitenformat dies erlaubt; sonst automatische Skalierung mit Hinweis.}{S}{Gedrucktes Kleinbildfeld misst 36$\times$24\,mm $\pm$ 1\,\%.}
+\req{LF-KTA-09}{Hintergrund}{Hintergrund schwarz (klassisch) oder weiß (tintensparend).}{S}{Beide Varianten wählbar.}
+\req{LF-KTA-10}{Mehrseitig und Vorlagen}{Passen nicht alle Bilder auf eine Seite, wird automatisch auf mehrere Seiten mit Seitenzähler verteilt. Layouts sollen als Vorlage gespeichert werden können.}{S}{Vorlage überdauert Neustart.}
+\end{reqtable}
+
+\Subsection{Benutzeroberfläche (LF-UI)}
+\begin{reqtable}
+\req{LF-UI-01}{Hauptfenster}{Das Hauptfenster muss Filmstreifen/Dateiliste, Arbeitsfläche, Werkzeugbereich, Bearbeitungsliste (LF-LST) und Histogramm enthalten. Jedes Fenster ist einzeln ein- und ausblendbar und kann automatisch angeordnet werden.}{M}{Bereiche in der Größe anpassbar.}
+\req{LF-UI-02}{Zoom und Navigation}{Stufenloser Zoom (Einpassen bis mind.\ 200\,\%) und Verschieben des Bildausschnitts.}{M}{100\,\%-Ansicht pixelgenau.}
+\req{LF-UI-03}{Mehrsprachigkeit}{Oberfläche in Deutsch und Englisch; weitere Sprachen über Übersetzungsdateien ergänzbar.}{S}{Sprachwechsel über Einstellungen.}
+\req{LF-UI-04}{Tastaturkürzel}{Tastaturkürzel für häufige Funktionen; Anpassbarkeit wünschenswert.}{S}{Kürzel: Soll; Anpassung: Kann.}
+\req{LF-UI-05}{Neutrales Design}{Dunkles, farbneutral graues Erscheinungsbild zur unverfälschten Farbbeurteilung.}{S}{UI-Elemente ohne Farbsättigung im Arbeitsbereich.}
+\req{LF-UI-06}{Monitor-Farbmanagement}{Die Vorschau soll mit dem Monitorprofil (ICC) farbrichtig dargestellt werden.}{S}{Systemprofil wird erkannt oder ist manuell wählbar.}
+\req{LF-UI-07}{Statusanzeige}{Länger dauernde Vorgänge zeigen Fortschritt bzw.\ Aktivität an.}{M}{Anzeige bei Vorgängen $>$ 0{,}5\,s.}
+\req{LF-UI-08}{Hilfe}{Tooltips zu allen Reglern und eine Kurzanleitung.}{S}{--}
+\req{LF-UI-09}{Ansichten Leuchttisch und Entwickeln}{Die Oberfläche bietet zwei Ansichten mit Umschalter am linken Rand: Leuchttisch (alle Bilder im aktuellen Stand, Taste G; mit Export ohne Dialog und Kontaktabzug für Auswahl oder alle Bilder) und Entwickeln (ein Bild, Taste E). Die Werkzeuge stehen in Reitern (Konvertierung, Zuschnitt, Staubretusche, Gradation bei S/W, Licht und Farbe); der Reiter Konvertierung steht immer vorn.}{S}{Umschalten per Taste und Schaltfläche.}
+\req{LF-UI-10}{Auswahl wie im Dateiexplorer}{Filmstreifen und Leuchttisch verhalten sich wie ein Dateiexplorer: Klick wählt aus, Strg+Klick wählt mehrere, ein Kästchen am Bild schaltet es zur Auswahl hinzu bzw.\ weg, Doppelklick öffnet das Bild; das geöffnete Bild ist farbig umrandet.}{S}{Alle Auswahlarten funktionieren in beiden Ansichten.}
+\end{reqtable}
+
+\Subsection{Bearbeitungsdaten und Persistenz (LF-DAT)}
+\begin{reqtable}
+\req{LF-DAT-01}{Nicht-destruktive Bearbeitung in Begleitdateien}{Die Bearbeitung jedes Bildes muss getrennt von den Bilddaten in einer Begleitdatei direkt neben dem Scan gespeichert werden, in einem dokumentierten, versionierten Textformat (JSON). Rollendaten liegen in einer Rollendatei im Scan-Ordner. Eine zentrale Datenbank wird nicht verwendet. Die Begleitdatei enthält den aktuellen Stand; der Rückgängig-Verlauf gilt nur innerhalb der Sitzung (LF-EDT-15).}{M}{Originaldatei bleibt bitidentisch (Prüfsumme); nach Kopieren des Scan-Ordners auf einen anderen Rechner sind alle Bearbeitungen vorhanden.}
+\req{LF-DAT-02}{Wiederaufnahme}{Nach Neustart müssen alle Bearbeitungen wiederhergestellt werden.}{M}{Identisches Exportergebnis vor und nach Neustart.}
+\req{LF-DAT-03}{Sofortiges Speichern}{Jede abgeschlossene Änderung (z.\,B.\ Loslassen eines Reglers, Klick, Entfernen eines Eintrags) muss sofort und atomar gespeichert werden; einen Speichern-Befehl oder ein Speicherintervall gibt es nicht. Das Speichern erfolgt im Hintergrund.}{M}{Nach hartem Beenden des Prozesses unmittelbar nach einer Änderung ist diese nach Neustart vorhanden; keine beschädigten Bearbeitungsdaten; keine spürbare Verzögerung der Bedienung.}
+\req{LF-DAT-04}{Programmeinstellungen}{Programmeinstellungen, Vorlagen und Kalibrierungen bleiben dauerhaft erhalten; sie liegen als JSON-Dateien im Benutzerverzeichnis.}{M}{Einstellungen überdauern Neustart; defekte Datei führt zum Start mit Standardwerten statt zum Absturz.}
+\req{LF-DAT-05}{Schreibgeschützte Ordner}{Ist der Scan-Ordner nicht beschreibbar (Archiv, NAS, optischer Datenträger), müssen die Begleitdateien in einer Ersatzablage im Benutzerverzeichnis gespeichert werden; die Oberfläche weist darauf hin.}{M}{Bearbeitung schreibgeschützter Scans möglich und nach Neustart vorhanden.}
+\req{LF-DAT-06}{Zuordnung nach Umbenennen}{Werden Scans außerhalb der Software umbenannt, sollen die Begleitdateien über eine Prüfsumme des Bildinhalts wieder zugeordnet werden.}{S}{Umbenannter Scan zeigt nach erneutem Öffnen seine Bearbeitung.}
+\end{reqtable}
+
+%% =====================================================================
+\Section{Nichtfunktionale Anforderungen Version 1.0}\label{sec:nf}
+%% =====================================================================
+Referenzsystem für Zeitvorgaben (vorläufig): Desktop-CPU mit 8 Kernen (Baujahr 2023 oder neuer), 32\,GB RAM, NVMe-SSD, keine dedizierte GPU vorausgesetzt.
+
+\Subsection{Modularität und Erweiterbarkeit (NF-ARC)}
+Ziel dieser Anforderungen ist, dass künftige GPU-basierte Bildverarbeitung und Verarbeitungsschritte mit künstlicher Intelligenz (KI) schnell und effizient eingefügt werden können. Grundsatz: Im Zweifel wird ein Adapter mehr eingesetzt als einer zu wenig; der dadurch entstehende Mehraufwand ist ausdrücklich akzeptiert.
+
+\begin{reqtable}
+\req{NF-ARC-01}{Strikte Modulgliederung}{Die Software muss in klar abgegrenzte Module gegliedert sein (z.\,B.\ Dekodierung, Bildmodell, Verarbeitungspipeline, Erkennung/Analyse, Bearbeitungsliste, Persistenz, Export, Kontaktabzug, Oberfläche). Jedes Modul hat eine eigene öffentliche Schnittstelle; Module greifen nur über diese Schnittstellen aufeinander zu.}{M}{Jedes Modul ist ein eigenes Build-Ziel; Abhängigkeitsgraph ist zyklenfrei und wird bei jedem Build sowie mit CTest automatisch geprüft.}
+\req{NF-ARC-02}{Schichtenregel}{Abhängigkeiten verlaufen nur von außen nach innen (Oberfläche $\rightarrow$ Anwendung $\rightarrow$ Kern). Der Kern kennt weder Oberfläche noch Dateiformate noch Fremdbibliotheken.}{M}{Kernbibliothek ohne Qt, OpenCV, LibRaw o.\,ä.\ baubar; Verstöße brechen den Build ab.}
+\req{NF-ARC-03}{Adapter für jede Fremdbibliothek}{Jede Fremdbibliothek (u.\,a.\ RAW-Dekodierung, OpenCV, Farbmanagement, Bilddatei-Ein-/Ausgabe, Metadaten, PDF-Erzeugung, KI-Laufzeit, GPU-Schnittstellen) wird ausschließlich über einen eigenen Adapter hinter einer projekteigenen Schnittstelle angesprochen.}{M}{Header einer Fremdbibliothek werden nur im zugehörigen Adaptermodul eingebunden (Prüfung beim Build und mit CTest); Austausch einer Bibliothek ändert nur deren Adapter.}
+\req{NF-ARC-04}{Einheitliche Schnittstelle für Verarbeitungsschritte}{Jeder Verarbeitungsschritt (Konvertierung, Bearbeitung, Analyse, später KI) implementiert dieselbe Schnittstelle: Eingangspuffer, Parameter, Ausgangspuffer sowie Beschreibung (Kennung, Version, Parameterschema, unterstützte Backends). Die Pipeline kennt Schritte nur über diese Schnittstelle.}{M}{Ein neuer Beispielschritt wird ohne Änderung an Pipeline, Kern oder anderen Schritten ergänzt und erscheint automatisch in der Bearbeitungsliste.}
+\req{NF-ARC-05}{Austauschbare Rechen-Backends}{Die Ausführung ist über eine Backend-Abstraktion entkoppelt (CPU als Referenz; GPU, z.\,B.\ Vulkan, CUDA, OpenCL oder DirectML). Ein Schritt kann mehrere Implementierungen anbieten; die Auswahl erfolgt zur Laufzeit mit automatischem Rückfall auf die CPU. In Version~1.0 gibt es nur das CPU-Backend; ein GPU-Backend (Vulkan) folgt in Version~1.1.}{M}{Version~1.0: Pipeline mit zweitem (Test-)Backend lauffähig; Rückfall auf die CPU ohne Fehlermeldung.}
+\req{NF-ARC-06}{Speicherortbewusste Bildpuffer}{Bildpuffer kennen ihren Speicherort (Hauptspeicher oder Grafikspeicher). Daten werden nur bei Bedarf übertragen; aufeinanderfolgende GPU-Schritte arbeiten ohne Umweg über den Hauptspeicher.}{M}{Version~1.0: Speicherort im Puffer vorhanden und mit einem Test-Backend getestet. Messung mit zwei aufeinanderfolgenden GPU-Schritten in Version~1.1.}
+\req{NF-ARC-07}{Adapter für KI-Inferenz}{Für KI-Modelle gibt es eine eigene Schnittstelle (Modell laden, Vor- und Nachverarbeitung, Inferenz) mit austauschbarer Laufzeit, z.\,B.\ ONNX Runtime mit CPU-, CUDA- oder DirectML-Ausführung. Ein KI-Schritt ist ein normaler Verarbeitungsschritt nach NF-ARC-04. In Version~1.0 ist nur die Schnittstelle mit Platzhalter-Implementierung vorhanden; KI-Schritte folgen in Version~1.1.}{M}{Version~1.0: Schnittstelle mit Platzhalter-Implementierung vorhanden und getestet. Version~1.1: Beispielmodell läuft als Schritt in der Pipeline; Austausch der Modelldatei ohne Neukompilierung.}
+\req{NF-ARC-08}{Kachelverarbeitung}{Schritte unterstützen die Verarbeitung in überlappenden Kacheln, damit große Bilder und speicherintensive Modelle auch auf GPUs mit wenig Grafikspeicher laufen.}{M}{Version~1.0: Kachelverarbeitung ohne sichtbare Kachelnähte. Version~1.1: 100-MP-Bild mit Beispielmodell auf GPU mit 4\,GB Grafikspeicher verarbeitbar.}
+\req{NF-ARC-09}{Versionierte Bearbeitungsdaten}{Gespeicherte Parameter jedes Schritts enthalten Kennung und Version. Ältere Versionen werden migriert; unbekannte Schritte (z.\,B.\ aus einer neueren Programmversion) bleiben erhalten und werden gekennzeichnet, nicht verworfen.}{M}{Bearbeitungsdatei mit unbekanntem Schritt öffnen und speichern: Schritt bleibt unverändert erhalten.}
+\req{NF-ARC-10}{Befehlsschicht}{Oberfläche und Stapelverarbeitung verändern Bilder ausschließlich über eine gemeinsame Befehlsschicht. Sie ist Grundlage für Bearbeitungsliste, Rückgängig-Funktion, Kopieren und sofortiges Speichern.}{M}{Oberfläche und Stapelverarbeitung nutzen nachweislich dieselben Befehle; keine Bildänderung außerhalb der Befehlsschicht.}
+\req{NF-ARC-11}{Erweiterungsmodule}{Verarbeitungsschritte sollen als separat ladbare Module (dynamische Bibliotheken) mit versionierter, stabiler Schnittstelle nachgerüstet werden können.}{S}{Architektur sieht dies vor (Muss); Laden eines externen Beispielmoduls ohne Neukompilierung der Anwendung (Soll).}
+\req{NF-ARC-12}{Isolierte Testbarkeit}{Jedes Modul ist über seine Schnittstellen mit Testattrappen (Mocks, Fakes) isoliert testbar.}{M}{Jede Modul-Testsuite läuft ohne reale Fremdbibliothek.}
+\req{NF-ARC-13}{Leistungsbudget der Abstraktion}{Adapter und Schnittstellen dürfen die Leistungsziele nicht gefährden: Indirektionen auf Ebene von Schritten und Kacheln, nicht je Pixel.}{M}{Alle NF-PERF-Anforderungen erfüllt.}
+\req{NF-ARC-14}{Architekturdokumentation}{Modulgrenzen, Schnittstellen und Abhängigkeitsregeln werden dokumentiert (z.\,B.\ nach arc42); Abweichungen nur über dokumentierte Architekturentscheidungen.}{S}{Dokumentation zur Abnahme vorhanden.}
+\req{NF-ARC-15}{Vorbereitung Version 1.1}{Schnittstellen für Filmprofile (Profilquelle) und Staubentfernung (Erkennungs- und Entfernungsschritt) sind in Version~1.0 bereits angelegt.}{M}{Schnittstellen mit Platzhalter-Implementierung vorhanden und getestet.}
+\req{NF-ARC-16}{Nebenläufigkeitsmodell}{Zwischen Threads geteilte Daten (Bearbeitungslisten, Bildpuffer, kompilierte Pipelines) sind unveränderlich; veränderlicher Zustand hat genau einen besitzenden Thread; es gibt keinen globalen veränderlichen Zustand. Die Thread-Sicherheit ist Teil jeder Schnittstelle (NF-ARC-03). Ergebnisse sind unabhängig von der Threadzahl bitidentisch.}{M}{Alle Tests laufen lokal (Linux-Prüfbau) fehlerfrei unter ThreadSanitizer; Export mit 1 und 8 Threads bitidentisch.}
+\end{reqtable}
+
+\Subsection{Leistung und Effizienz (NF-PERF)}
+\begin{reqtable}
+\req{NF-PERF-01}{Interaktive Vorschau}{Nach einer Regleränderung muss die Vorschau (Auflösung $\le$ Bildschirmauflösung) innerhalb der Zielzeit aktualisiert werden.}{M}{$\le$ 100\,ms (95.\ Perzentil) auf dem Referenzsystem.}
+\req{NF-PERF-02}{Öffnen}{Zeit vom Öffnen einer 100-MP-Datei bis zur ersten bearbeitbaren Vorschau.}{S}{$\le$ 3\,s; volle Auflösung $\le$ 6\,s.}
+\req{NF-PERF-03}{Export}{Export eines 100-MP-Bildes als 16-bit-TIFF ohne GPU.}{M}{$\le$ 10\,s (Zielwert $\le$ 5\,s).}
+\req{NF-PERF-04}{Reaktionsfähigkeit}{Die Oberfläche darf durch Hintergrundverarbeitung und Speichern nicht blockieren.}{M}{Keine UI-Blockade $>$ 200\,ms.}
+\req{NF-PERF-05}{Datenparallele Pipeline}{Jeder Verarbeitungsdurchlauf der Pipeline muss auf alle verfügbaren CPU-Kerne verteilt werden (Zeilenblöcke bzw.\ Kacheln) und je Kern SIMD-Befehlssätze nutzen; dies gilt für Vorschau, Export und Analyse.}{M}{Export eines Einzelbildes skaliert mit Faktor $\ge$ 5 von 1 auf 8 Kerne.}
+\req{NF-PERF-06}{Miniaturen}{Erzeugung der Miniaturansichten eines Ordners mit 36 Scans.}{S}{$\le$ 15\,s; erste Miniaturen $\le$ 2\,s sichtbar.}
+\req{NF-PERF-07}{Speicherbedarf}{100-MP-Dateien müssen auf Systemen mit 16\,GB RAM bearbeitbar sein.}{M}{Spitzenbedarf $\le$ 6\,GB je geöffnetem Bild.}
+\req{NF-PERF-08}{GPU-Beschleunigung}{\emph{Verschoben nach Version~1.1.} Eine vorhandene GPU soll optional genutzt werden (über NF-ARC-05). Der CPU-Pfad bleibt vollwertig und ist Referenz; GPU- und CPU-Ergebnis müssen übereinstimmen.}{S}{Abweichung $\le$ 1 Tonwertstufe bei 8\,bit.}
+\req{NF-PERF-09}{Kontaktabzug}{Erzeugung des Kontaktabzugs einer 36er-Rolle als druckfertiges PDF.}{S}{$\le$ 30\,s.}
+\req{NF-PERF-10}{Nebenläufige Verarbeitung}{Vorschau, Stapelexport, Miniaturen, automatische Erkennung, Kontaktabzug und Speichern müssen gleichzeitig laufen können. Die Bearbeitung eines Bildes ist während eines laufenden Stapelexports uneingeschränkt möglich; interaktive Aufgaben haben Vorrang vor Hintergrundaufgaben.}{M}{Während des Exports einer 36er-Rolle: Vorschau $\le$ 250\,ms (95.\ Perzentil), keine UI-Blockade $>$ 200\,ms.}
+\req{NF-PERF-11}{Stapelparallelität}{Im Stapel sollen mehrere Bilder gleichzeitig verarbeitet und das Laden des nächsten Bildes mit dem Rechnen des aktuellen überlappt werden; die Zahl gleichzeitiger Bilder wird durch ein Speicherbudget begrenzt.}{S}{Stapelexport von 36 Bildern skaliert mit Faktor $\ge$ 5 von 1 auf 8 Kerne; Spitzenspeicher innerhalb des Budgets.}
+\req{NF-PERF-12}{Thread-Konfiguration}{Die Anzahl der Rechen-Threads und das Speicherbudget sollen einstellbar sein; Standard sind alle logischen Kerne und ein unbegrenztes Speicherbudget (ganzer Arbeitsspeicher, ohne Auslagerung); wird \enquote{Unbegrenzt} abgewählt, werden 50\,\% des Arbeitsspeichers vorgeschlagen. Die Threadzahl gilt für die Pipeline; die interne Parallelisierung der RAW-Dekodierbibliothek folgt ihr nicht.}{S}{Einstellung wirkt ohne Neustart auf neue Aufgaben.}
+\end{reqtable}
+
+\Subsection{Bildqualität (NF-QUAL)}
+\begin{reqtable}
+\req{NF-QUAL-01}{Keine Quantisierungsartefakte}{Weiche Verläufe dürfen im 16-bit-Export keine Tonwertabrisse (Banding) zeigen.}{M}{Verlaufstest ohne sichtbare Stufen.}
+\req{NF-QUAL-02}{Reproduzierbarkeit}{Gleiche Eingabe und Parameter liefern auf derselben Plattform bitidentische Ergebnisse, plattformübergreifend nahezu identische.}{S}{Plattformübergreifend $\le$ 1 Tonwertstufe bei 8\,bit.}
+\req{NF-QUAL-03}{Bildqualität beim Skalieren}{Skalierung und Rotation erfolgen mit hochwertiger Interpolation.}{S}{Keine sichtbaren Treppeneffekte bei 100\,\%.}
+\end{reqtable}
+
+\Subsection{Portabilität und Kompatibilität (NF-PORT)}
+\begin{reqtable}
+\req{NF-PORT-01}{Windows}{Lauffähig unter Windows 11 (x86-64).}{M}{Abnahmetests unter Windows 11 bestanden.}
+\req{NF-PORT-02}{Linux}{Lauffähig unter aktuellen Linux-Distributionen (Referenz: Ubuntu 24.04 LTS, aktuelle Fedora) unter X11 und Wayland.}{M}{Abnahmetests auf beiden Distributionen bestanden.}
+\req{NF-PORT-03}{Funktionsgleichheit}{Alle Funktionen stehen auf allen Zielplattformen gleichwertig zur Verfügung.}{M}{Identische Testergebnisse.}
+\req{NF-PORT-04}{Hohe Pixeldichte}{Korrekte Darstellung auf HiDPI-Bildschirmen (Skalierung 100--200\,\%).}{M}{Keine abgeschnittenen oder unscharfen UI-Elemente.}
+\req{NF-PORT-05}{Installation}{Bereitstellung als Windows-Installer (Inno Setup; Installation für alle Benutzer oder ohne Administratorrechte nur für den eigenen Benutzer) sowie für Linux als selbstentpackendes Archiv (.sh, mit CPack erzeugt) statt AppImage oder Flatpak. Der Installer wird als Build-Ziel erzeugt.}{M}{Installation ohne Administratorwissen möglich.}
+\req{NF-PORT-06}{Weitere Plattformen}{macOS, Windows 10 und ARM64-Systeme.}{K}{--}
+\end{reqtable}
+
+\Subsection{Benutzbarkeit (NF-USE)}
+\begin{reqtable}
+\req{NF-USE-01}{Effizienter Standardablauf}{Der Standardablauf (Auto-Bildfeld, Auto-Basis, Filmtyp, Export) soll mit wenigen Aktionen möglich sein.}{S}{$\le$ 5 Klicks je Bild nach dem Import.}
+\req{NF-USE-02}{Erlernbarkeit}{Ein Erstnutzer mit fotografischem Grundwissen konvertiert ohne Handbuch ein Bild.}{K}{$\le$ 10\,min im Nutzertest.}
+\req{NF-USE-03}{Dokumentation}{Benutzerhandbuch (Deutsch) mit Beschreibung aller Funktionen.}{S}{Handbuch zur Abnahme vorhanden.}
+\end{reqtable}
+
+\Subsection{Zuverlässigkeit und Sicherheit (NF-REL)}
+\begin{reqtable}
+\req{NF-REL-01}{Schutz der Originale}{Originaldateien dürfen niemals verändert, verschoben oder gelöscht werden.}{M}{Prüfsummenvergleich nach allen Abnahmetests.}
+\req{NF-REL-02}{Fehlertoleranz}{Defekte oder nicht unterstützte Dateien führen zu einer Meldung, nicht zum Absturz.}{M}{Test mit präparierten Dateien.}
+\req{NF-REL-03}{Protokollierung}{Fehler und Warnungen werden in eine Protokolldatei geschrieben; Detailgrad einstellbar.}{M}{--}
+\req{NF-REL-04}{Datenschutz}{Keine Netzwerkzugriffe und keine Telemetrie ohne ausdrückliche Zustimmung.}{M}{Netzwerkanalyse zeigt keine Verbindungen.}
+\end{reqtable}
+
+\Subsection{Wartbarkeit (NF-WART)}
+\begin{reqtable}
+\req{NF-WART-01}{Automatisierte Tests}{Unit-Tests und Bild-Regressionstests gegen Referenzergebnisse.}{S}{Testabdeckung Kernbibliothek $\ge$ 70\,\%.}
+\req{NF-WART-02}{Automatisierte lokale Prüfung}{Build und Test für Windows und Linux laufen lokal über CMake- und CTest-Presets (keine CI in Version~1.0), einschließlich Prüfung der Architekturregeln bei jedem Build (NF-ARC-01 bis -03) und eines Testlaufs mit ThreadSanitizer (NF-ARC-16) im Linux-Prüfbau.}{M}{Alle CTest-Presets auf beiden Plattformen lokal erfolgreich.}
+\req{NF-WART-03}{Codequalität}{Einheitlicher Coding-Standard, statische Analyse (z.\,B.\ clang-tidy) und API-Dokumentation (z.\,B.\ Doxygen).}{S}{Keine Warnungen der Kategorie \enquote{Fehler}.}
+\end{reqtable}
+
+%% =====================================================================
+\Section{Randbedingungen}
+%% =====================================================================
+\begin{reqtable}
+\req{RB-01}{Programmiersprache}{Implementierung in C++ (Standard C++23, wegen \texttt{std::expected}). Compiler ist ausschließlich clang (Windows: clang-cl mit MSVC-Standardbibliothek und Windows SDK; Linux: clang), zusätzlich GCC als Kompatibilitätsbuild unter Linux.}{M}{Build mit C++23 auf beiden Plattformen.}
+\req{RB-02}{GUI-Framework}{Plattformunabhängiges GUI-Framework, bevorzugt Qt~6. Qt wird nur in den Oberflächenmodulen verwendet (NF-ARC-02).}{M}{Keine Qt-Abhängigkeit außerhalb der Oberflächenmodule.}
+\req{RB-03}{Bibliotheken}{Etablierte Bibliotheken sind Eigenentwicklungen vorzuziehen; OpenCV ist bevorzugt. Zugriff ausschließlich über Adapter (NF-ARC-03).}{M}{Bibliotheksliste mit zugeordnetem Adapter liegt vor.}
+\req{RB-04}{Eigenständigkeit}{Eigenständige Implementierung; NegPy dient nur als funktionale Referenz. Eine Übernahme von NegPy-Quellcode (auch als Übersetzung) bindet das Projekt an die GPL-3.0.}{M}{Kein übernommener Quellcode ohne vorherige Lizenzentscheidung.}
+\req{RB-05}{Build-System}{CMake als Build-System mit einem Ziel je Modul; Abhängigkeiten über vcpkg.}{S}{Reproduzierbarer Build auf beiden Plattformen.}
+\req{RB-06}{Lizenzverträglichkeit}{Alle Abhängigkeiten müssen mit dem gewählten Lizenzmodell vereinbar sein.}{M}{Lizenzliste aller Abhängigkeiten liegt vor.}
+\end{reqtable}
+
+%% =====================================================================
+\Section{Planung Version 1.1}\label{sec:v11}
+%% =====================================================================
+Die folgenden Anforderungen sind nicht Bestandteil der Abnahme von Version~1.0. Die Prioritäten beziehen sich auf Version~1.1. Die Architektur von Version~1.0 stellt die nötigen Schnittstellen bereit (NF-ARC-15); beide Funktionen werden als Verarbeitungsschritte nach NF-ARC-04 umgesetzt.
+
+\Subsection{Automatische Staubentfernung (LF-STB)}
+\begin{reqtable}
+\req{LF-STB-01}{Eigenständige Staubkennung}{Die Software muss Staub, Fusseln, Haare und Kratzer selbstständig erkennen -- allein aus den sichtbaren Bilddaten, ohne IR-Kanal und ohne Nutzereingabe. Die Erkennung erfolgt im Negativ- bzw.\ Dichteraum, in dem Staub als lokale Verringerung der Transmission erscheint.}{M}{An annotierten Testbildern: Trefferquote $\ge$ 90\,\% bei Präzision $\ge$ 90\,\% für Partikel ab 4\,px Durchmesser.}
+\req{LF-STB-02}{Abgrenzung zum Bildinhalt}{Filmkorn, Sterne, Spitzlichter und feine Bildstrukturen dürfen nicht als Staub erkannt werden.}{M}{Testbilder mit Sternenhimmel und Spitzlichtern: $\le$ 1 Fehlerkennung je Bild.}
+\req{LF-STB-03}{Rechnerische Entfernung}{Erkannte Störungen müssen automatisch rechnerisch entfernt werden. Die Rekonstruktion erhält Struktur und Filmkorn; glattgerechnete Flecken sind unzulässig.}{M}{Im Blindtest bei 100\,\% sind $\ge$ 90\,\% der bearbeiteten Stellen nicht als solche erkennbar.}
+\req{LF-STB-04}{Kontrolle und Korrektur}{Erkannte Stellen werden als Überlagerung angezeigt; einzelne Treffer können per Klick verworfen oder ergänzt werden. Empfindlichkeit und Größenbereich sind einstellbar.}{M}{Verwerfen und Ergänzen wirken sofort in der Vorschau.}
+\req{LF-STB-05}{Eintrag in der Bearbeitungsliste}{Die Staubentfernung erscheint als ein Eintrag (\enquote{Staubentfernung, n Stellen}) in der Bearbeitungsliste und ist mit einem Klick entfernbar; die Bearbeitung ist nicht-destruktiv.}{M}{Entfernen stellt das unretuschierte Bild wieder her.}
+\req{LF-STB-06}{Vorrang manueller Retusche}{Manuelle Retuschen (LF-EDT-12) haben Vorrang und werden von der Automatik nicht überschrieben.}{M}{Manuelle Stellen bleiben nach erneutem Automatiklauf unverändert.}
+\req{LF-STB-07}{Stapelverarbeitung}{Die Staubentfernung muss auf eine Auswahl oder eine ganze Rolle im Hintergrund angewendet werden können; beim Kopieren wird die Erkennung je Bild neu ausgeführt (LF-BAT-04).}{M}{36 Bilder ohne weitere Interaktion verarbeitet.}
+\req{LF-STB-08}{Ortsfeste Störungen}{Staub auf Kamerasensor oder Leuchtfläche soll über mehrere Bilder einer Rolle als ortsfest erkannt und gezielt entfernt werden.}{S}{Ortsfester Fleck wird in allen Bildern der Rolle erkannt.}
+\req{LF-STB-09}{Austauschbare Verfahren}{Klassisches Bildverarbeitungsverfahren als Basis; KI-Modelle für Erkennung und Entfernung über die KI-Schnittstelle (NF-ARC-07) einsetzbar und austauschbar.}{M}{Wechsel zwischen klassischem und KI-Verfahren über die Einstellungen.}
+\req{LF-STB-10}{Leistung}{Erkennung und Entfernung für ein 100-MP-Bild.}{S}{CPU $\le$ 20\,s; mit GPU $\le$ 3\,s (Zielwerte).}
+\end{reqtable}
+
+\Subsection{Filmprofile (LF-PRO)}
+\begin{reqtable}
+\req{LF-PRO-01}{Mitgelieferte Profile}{Die Software muss Profile für gängige Filme mitliefern, mindestens: Kodak Gold 200, Portra 160/400/800, Ektar 100; Fujifilm Pro 400H, Fujicolor C200; Kodak Tri-X 400, T-Max 100/400; Ilford HP5 Plus, FP4 Plus, Delta 100/400; Fujifilm Acros 100 II; Dia: Kodak Ektachrome E100, Fujifilm Velvia 50, Provia 100F; dazu je ein generisches Profil pro Filmtyp.}{M}{Profile für alle genannten Filme vorhanden.}
+\req{LF-PRO-02}{Ein-Klick-Wechsel}{Ein Profil muss mit einem Klick gewählt bzw.\ gewechselt werden können; die Vorschau aktualisiert sich sofort.}{M}{Wechsel und Vorschau innerhalb NF-PERF-01.}
+\req{LF-PRO-03}{Profilimport}{Profile müssen aus Dateien importiert werden können. Das Dateiformat ist offen dokumentiert und textbasiert (z.\,B.\ JSON oder TOML).}{M}{Import einer gültigen Profildatei ohne Neustart.}
+\req{LF-PRO-04}{Profilexport}{Profile müssen exportiert und weitergegeben werden können.}{M}{Export und Re-Import liefern identische Parameter.}
+\req{LF-PRO-05}{Eigene Profile}{Aus den aktuellen Einstellungen soll ein neues Benutzerprofil erzeugt werden können.}{S}{Neues Profil erscheint in der Profilliste.}
+\req{LF-PRO-06}{Profilinhalt}{Ein Profil muss mindestens enthalten: Hersteller, Filmname, ISO, Filmtyp, nominale Basisfarbe/-dichte (Rückfallebene für LF-BAS-05), kanalweise Gradation, Farbkorrekturmatrix, Standard-Tonkurve, bei S/W die Standard-Gradationsstufe (LF-KON-09), Schemaversion.}{M}{Schema dokumentiert; alle Felder in der Software wirksam.}
+\req{LF-PRO-07}{Validierung}{Fehlerhafte oder inkompatible Profildateien müssen erkannt und mit verständlicher Meldung abgewiesen werden.}{M}{Fehlerhafte Testdateien führen nicht zum Absturz.}
+\req{LF-PRO-08}{Profil in der Bearbeitungsliste}{Ein angewendetes Profil erscheint als Eintrag (\enquote{Filmprofil: Kodak Portra 400}) in der Bearbeitungsliste und ist mit einem Klick entfernbar.}{M}{Entfernen stellt den Zustand ohne Profil wieder her.}
+\req{LF-PRO-09}{Profil für Rolle}{Ein Profil muss für eine ganze Rolle zugewiesen werden können (LF-BAT-01).}{M}{Zuweisung wirkt auf alle Bilder der Rolle.}
+\req{LF-PRO-10}{Suche und Filter}{Die Profilliste kann nach Hersteller und Filmtyp gefiltert und durchsucht werden.}{K}{Filter funktionieren kombiniert.}
+\end{reqtable}
+
+\end{document}

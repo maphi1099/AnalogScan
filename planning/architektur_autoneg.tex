@@ -1,0 +1,1379 @@
+%% =====================================================================
+%% Architekturbeschreibung AutoNeg – Software zur Konvertierung
+%% kameradigitalisierter Filmnegative und Diapositive, Version 1.0
+%% Übersetzen mit: pdflatex architektur_autoneg.tex (2x für Verzeichnisse)
+%% =====================================================================
+\documentclass[a4paper,11pt,parskip=half,toc=listof,headsepline]{scrartcl}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[ngerman]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[autostyle=true,german=quotes]{csquotes}
+\usepackage[a4paper,left=2.2cm,right=2.2cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{xltabular}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{lastpage}
+\usepackage{needspace}
+\usepackage{pdflscape}
+\usepackage{fancyvrb}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.multipart,shapes.geometric,fit,backgrounds,calc}
+\usepackage[automark]{scrlayer-scrpage}
+\usepackage[hidelinks]{hyperref}
+
+%% ---------------------------------------------------------------------
+%% Projektdaten (hier anpassen)
+%% ---------------------------------------------------------------------
+\newcommand{\projekt}{AutoNeg}
+\newcommand{\auftraggeber}{N.\,N.}
+\newcommand{\dokversion}{0.4}
+\newcommand{\dokdatum}{05.11.2026}
+\newcommand{\dokstatus}{Entwurf zur Abstimmung}
+\newcommand{\lhversion}{0.5}
+
+%% ---------------------------------------------------------------------
+%% Layout
+%% ---------------------------------------------------------------------
+\definecolor{kopf}{gray}{0.88}
+\pagestyle{scrheadings}
+\clearpairofpagestyles
+\ihead{Architekturbeschreibung -- \projekt}
+\ohead{Version \dokversion}
+\cfoot{Seite \thepage{} von \pageref{LastPage}}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcommand{\Section}{\needspace{18\baselineskip}\section}
+\newcommand{\Subsection}{\needspace{12\baselineskip}\subsection}
+\newcommand{\code}[1]{\texttt{#1}}
+
+%% ---------------------------------------------------------------------
+%% UML-Notation (TikZ)
+%% ---------------------------------------------------------------------
+\definecolor{clshead}{gray}{0.90}
+\definecolor{kern}{RGB}{236,234,252}
+\definecolor{anw}{RGB}{241,239,232}
+\definecolor{adp}{RGB}{225,245,238}
+\definecolor{ui}{RGB}{250,236,231}
+\definecolor{opt}{gray}{0.97}
+\tikzset{
+  uml/.style={font=\sffamily\scriptsize, >={Straight Barb[length=1.6mm]}},
+  cls/.style={draw, rectangle split, rectangle split parts=3,
+    rectangle split part fill={clshead,white,white},
+    rectangle split part align={center,left,left},
+    inner sep=2.2pt, line width=0.5pt, fill=white},
+  cls2/.style={draw, rectangle split, rectangle split parts=2,
+    rectangle split part fill={clshead,white},
+    rectangle split part align={center,left},
+    inner sep=2.2pt, line width=0.5pt, fill=white},
+  pkg/.style={draw, fill=#1, minimum width=2.6cm, minimum height=0.95cm, align=center, inner sep=3pt,
+    label={[draw, fill=#1, anchor=south west, minimum width=8mm, minimum height=2.2mm,
+            inner sep=0pt, outer sep=0pt, xshift=-0.2pt]north west:}},
+  pkg/.default=white,
+  frame/.style={draw, fill=#1, inner sep=7pt, rounded corners=0pt},
+  box/.style={draw, fill=white, align=center, inner sep=3pt, minimum height=0.8cm},
+  inh/.style={-{Triangle[open,length=2.4mm,width=2.2mm]}},
+  real/.style={dashed,-{Triangle[open,length=2.4mm,width=2.2mm]}},
+  dep/.style={dashed,-{Straight Barb[length=1.6mm]}},
+  assoc/.style={-{Straight Barb[length=1.6mm]}},
+  line/.style={-},
+  comp/.style={{Diamond[length=2.8mm,width=1.8mm]}-{Straight Barb[length=1.6mm]}},
+  aggr/.style={{Diamond[open,length=2.8mm,width=1.8mm]}-{Straight Barb[length=1.6mm]}},
+  mult/.style={font=\sffamily\tiny, inner sep=1pt},
+  lbl/.style={font=\sffamily\tiny\itshape, inner sep=1pt, fill=white},
+}
+\newcommand{\stereo}[1]{\guillemotleft#1\guillemotright}
+%% \cls[TikZ-Optionen]{Knoten}{Kopf}{Attribute}{Operationen}
+\newcommand{\cls}[5][]{\node[cls,#1] (#2) {\begin{tabular}{@{}c@{}}#3\end{tabular}%
+  \nodepart{second}\begin{tabular}{@{}l@{}}#4\end{tabular}%
+  \nodepart{third}\begin{tabular}{@{}l@{}}#5\end{tabular}};}
+%% \cltwo[TikZ-Optionen]{Knoten}{Kopf}{Inhalt}  (Aufzählung, Wertetyp, Tabelle)
+\newcommand{\cltwo}[4][]{\node[cls2,#1] (#2) {\begin{tabular}{@{}c@{}}#3\end{tabular}%
+  \nodepart{second}\begin{tabular}{@{}l@{}}#4\end{tabular}};}
+\newcommand{\ifc}[1]{\stereo{interface}\\\textbf{#1}}
+\newcommand{\abs}[1]{\stereo{abstract}\\\textbf{\textit{#1}}}
+\newcommand{\enm}[1]{\stereo{enumeration}\\\textbf{#1}}
+\newcommand{\val}[1]{\stereo{value}\\\textbf{#1}}
+\newcommand{\tbl}[1]{\stereo{table}\\\textbf{#1}}
+\newcommand{\pk}{\textbf{PK}\ }
+\newcommand{\fk}{\textit{FK}\ }
+
+\begin{document}
+%% =====================================================================
+%% Titelseite
+%% =====================================================================
+\begin{titlepage}
+  \centering
+  \vspace*{3cm}
+  {\Huge\bfseries Architekturbeschreibung\par}
+  \vspace{0.8cm}
+  {\Large Software zur Konvertierung kameradigitalisierter\\[2pt] Filmnegative und Diapositive -- Version~1.0\par}
+  \vspace{0.5cm}
+  {\large\projekt\par}
+  \vspace{2.5cm}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Dokument      & Architekturbeschreibung (Grob- und Feinentwurf)\\
+    Version       & \dokversion\\
+    Status        & \dokstatus\\
+    Datum         & \dokdatum\\
+    Auftraggeber  & \auftraggeber\\
+    Grundlage     & Lastenheft Version~\lhversion\\
+    Notation      & UML 2.5; Gliederung angelehnt an arc42\\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \begin{flushleft}
+  \textbf{Änderungshistorie}\par\smallskip
+  \small
+  \begin{tabularx}{\textwidth}{@{}l l Y@{}}
+    \toprule
+    \textbf{Version} & \textbf{Datum} & \textbf{Änderung}\\
+    \midrule
+    0.1 & 16.10.2026 & Erstentwurf: Architekturentscheidungen, Kontext, Bausteine, Pipeline, Laufzeit und Nebenläufigkeit, Verteilung, Datenhaltung in Dateien, Feinentwurf mit Klassendiagrammen.\\
+    0.2 & 19.10.2026 & Datenbank entfernt: Bearbeitungen als JSON-Begleitdatei je Bild, Rollendatei, Einstellungen und Vorlagen als JSON (AE-08, AE-09, AE-16, Kapitel~\ref{sec:db}); Adapter, Threads, Verteilung und Klassendiagramme angepasst; OE-03 entschieden.\\
+    0.3 & 19.10.2026 & Projekt umbenannt in AutoNeg: Namensraum \code{autoneg}, Programme \code{autoneg} und \code{autoneg-cli}, Schrittkennungen \code{autoneg.*}, Dateiendungen \code{.autoneg.json}.\\
+    0.4 & \dokdatum & Abweichungen der Umsetzung eingearbeitet: Paket \code{autoneg::base} und Abhängigkeitsregeln (A-01, A-04 bis A-06, A-09, A-10, A-12, D-11); Port \code{ITaskExecutor} und Adapter \code{tbb} (A-02, D-12); \code{JsonValue} statt Json (A-03); ergänzte Typen (A-07); OE-01 als AE-17 entschieden (D-13); GPU/Vulkan erst in Version~1.1 (D-03); keine CI, Architekturprüfung bei jedem Build (D-08); Drittbibliotheken unter Windows (A-11); Qt-Bau (D-16); Farbumrechnung und Quantisierung im Backend (D-17, D-18, K-M10-03); Klassendiagramme nach K-M1 bis K-M10, u.\,a.\ Schritt \code{autoneg.convert}, Filmtyp \code{Unconverted}, \code{FrameHint}, Teilautomatiken (\code{AnalysisService::Part}), Rückgängig je Bild und Leuchttisch (\code{undoFrame}, \code{undoBatch}), Ausreißer in \code{BaseMeter}, paralleler Stapel (\code{parallelFor}, Speicherbudget); Programm \code{autoneg-cli} entfällt, Kompositionswurzel in \code{apps/autoneg}, neue Build-Struktur und Auslieferung (K-M10-18).\\
+    \bottomrule
+  \end{tabularx}
+  \end{flushleft}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+%% =====================================================================
+\Section{Geltungsbereich und Notation}
+%% =====================================================================
+Dieses Dokument beschreibt die Architektur von Version~1.0 gemäß Lastenheft~\lhversion. Funktionen von Version~1.1 (Filmprofile, automatische Staubentfernung, KI-Schritte, GPU-Verarbeitung mit Vulkan-Backend) sind nicht ausgearbeitet; die Architektur hält dafür lediglich die Schnittstellen offen (NF-ARC-15, D-03, D-04): \code{IComputeBackend} mit \code{MemoryLocation}/\code{DeviceStorage}, \code{IInferenceRuntime} und \code{IFilmProfileSource} mit Platzhalter-Implementierungen.
+
+\paragraph{Namen.} Bezeichner im Code sind englisch, Beschreibungen deutsch. Alle Typen liegen im Namensraum \code{autoneg}; jedes Paket entspricht einem Unternamensraum (z.\,B.\ \code{autoneg::pipeline}) und einem eigenen CMake-Ziel (z.\,B.\ \code{autoneg\_pipeline}). Schnittstellen beginnen mit \code{I}, Adapter tragen den Namen der Bibliothek als Präfix (\code{LibRawDecoder}, \code{OiioImageWriter}). Verarbeitungsschritte werden über eine Kennung der Form \code{autoneg.<name>} identifiziert, z.\,B.\ \code{autoneg.exposure}.
+
+\paragraph{Notation.} Die Diagramme verwenden UML 2.5:
+
+\begin{center}
+\begin{tikzpicture}[uml]
+  \matrix[column sep=2.5mm, row sep=2.5mm, anchor=north west] at (0,0) {
+    \draw[inh] (0,0) -- (1.0,0); & \node[anchor=west]{Vererbung}; &
+    \draw[real] (0,0) -- (1.0,0); & \node[anchor=west]{Realisierung (implementiert)}; &
+    \draw[dep] (0,0) -- (1.0,0); & \node[anchor=west]{Abhängigkeit / Nutzung}; \\
+    \draw[assoc] (0,0) -- (1.0,0); & \node[anchor=west]{gerichtete Assoziation}; &
+    \draw[comp] (0,0) -- (1.0,0); & \node[anchor=west]{Komposition (Teil gehört dem Ganzen)}; &
+    \draw[aggr] (0,0) -- (1.0,0); & \node[anchor=west]{Aggregation (Verweis)}; \\
+  };
+\end{tikzpicture}
+\end{center}
+
+Farben: \tikz\node[draw,fill=ui,minimum width=4mm,minimum height=3mm]{}; Oberfläche,
+\tikz\node[draw,fill=anw,minimum width=4mm,minimum height=3mm]{}; Anwendung,
+\tikz\node[draw,fill=kern,minimum width=4mm,minimum height=3mm]{}; Kern,
+\tikz\node[draw,fill=adp,minimum width=4mm,minimum height=3mm]{}; Adapter,
+gestrichelt umrandet: erst in Version~1.1 (in Version~1.0 nur die Schnittstelle).
+
+%% =====================================================================
+\Section{Architekturentscheidungen}\label{sec:ae}
+%% =====================================================================
+\begin{small}
+\begin{xltabular}{\textwidth}{@{}l L{4.4cm} Y L{2.3cm}@{}}
+  \toprule
+  \rowcolor{kopf}\textbf{ID} & \textbf{Entscheidung} & \textbf{Begründung} & \textbf{Lastenheft}\\
+  \midrule
+  \endhead
+  AE-01 & Schichten mit Ports und Adaptern & Der Kern kennt keine Fremdbibliothek; jede Bibliothek steckt hinter einem eigenen Adapter und ist austauschbar und durch Attrappen ersetzbar. & NF-ARC-01 bis -03, -12\\
+  AE-02 & Unveränderliche Bearbeitungsliste (\code{EditList}) als zentrales Modell & Jede Änderung erzeugt eine neue Version. Rückgängig, sofortiges Speichern, Kopieren auf andere Bilder und die Tabellenanzeige arbeiten auf demselben Objekt; keine Sperren zwischen Threads nötig. & LF-LST, LF-DAT-03, LF-BAT, LF-EDT-15\\
+  AE-03 & Automatiken erzeugen Parameter; die Pipeline rechnet nur Parameter & Bildfelderkennung, Basismessung und Auto-Tonwerte laufen getrennt und schreiben ihr Ergebnis als Eintrag (Herkunft \enquote{automatisch}). Vorschau und Export sind dadurch identisch und Einstellungen kopierbar. & NF-QUAL-02, LF-BAT-04\\
+  AE-04 & Genau eine Pipeline-Definition mit fester Stufenreihenfolge & Filmtypen und Ausgabezwecke sind Varianten derselben Pipeline, keine eigenen Pipelines (Kapitel~\ref{sec:pipeline}). & LF-LST-04, NF-ARC-04\\
+  AE-05 & Fusion punktweiser Stufen zu einem Durchlauf & Pixelweise Operationen sind durch die Speicherbandbreite begrenzt; ein Durchlauf statt vieler spart Faktor 5--10. & NF-PERF-01, -03\\
+  AE-06 & Stufen-Cache und Proxy-Auflösung für die Vorschau & Eine Änderung rechnet nur ab der betroffenen Stufe neu, auf Bildschirmauflösung. & NF-PERF-01\\
+  AE-07 & CPU-Backend als Referenz; GPU nur über Vulkan & Herstellerunabhängig (NVIDIA, AMD, Intel) unter Windows und Linux; CUDA ist ausgeschlossen. Das GPU-Backend folgt in Version~1.1 (D-03); Version~1.0 enthält nur die Abstraktion (\code{IComputeBackend}, \code{MemoryLocation}, \code{DeviceStorage}, Backend-Auswahl mit Rückfall auf die CPU), aber kein Vulkan-Ziel. & NF-ARC-05, NF-PERF-08\\
+  AE-08 & Keine Datenbank: Bearbeitungen als JSON-Begleitdatei neben jedem Scan, Rollendaten als JSON im Scan-Ordner, Einstellungen und Vorlagen als JSON-Dateien & Die Bearbeitung wandert mit dem Bild, ein Backup des Scan-Ordners enthält alles, und es gibt keinen zentralen Ausfallpunkt. Bildverwaltung ist kein Ziel, ein Katalog ist daher unnötig. Sofortspeichern durch atomares Ersetzen der Datei (Kapitel~\ref{sec:db}). & LF-DAT-01 bis -06\\
+  AE-09 & Inhalts-Prüfsumme (XXH3-128) des Scans in der Begleitdatei & Begleitdateien werden nach einem Umbenennen außerhalb der Software wieder zugeordnet, ersetzte Scans erkannt; Schlüssel für Ersatzverzeichnis und Miniaturen. & LF-DAT-02, -06\\
+  AE-10 & Alle Ortsangaben normiert auf das Quellbild (0--1) & Zuschnitt, Retusche und Messbereiche gelten unverändert für Proxy, Detailansicht, Export und beim Kopieren. & LF-BAT-02\\
+  AE-11 & Arbeitsfarbraum linear Rec.~2020, 32-bit-Gleitkomma & Ausreichend großer Farbraum ohne Clipping; Farbmanagement erst am Ausgang. & LF-KON-07, LF-EXP-05\\
+  AE-12 & Qt nur in Oberfläche und Druck-Adapter & Kern und Anwendung bleiben ohne Qt baubar und ohne Oberfläche testbar. & RB-02, NF-ARC-02\\
+  AE-13 & Fehler als Rückgabewert (\code{std::expected}); keine Ausnahmen über Modulgrenzen & Stabile, explizite Schnittstellen; defekte Dateien führen zu Meldungen statt Abstürzen. & NF-REL-02\\
+  AE-14 & Kompositionswurzel im Programm & Nur \code{autoneg} (\code{apps/autoneg/composition.hpp/.cpp}, Klasse \code{autoneg::app::Composition}) erzeugt die Adapter und reicht sie als Schnittstellen nach innen (Konstruktor-Injektion); Last- und E2E-Tests nutzen dieselbe Kompositionswurzel. Ein Kommandozeilenprogramm gibt es nicht (K-M10-18). & NF-ARC-03, -12\\
+  AE-15 & Zwei Ebenen der Parallelität: datenparallel im Rechen-Backend, aufgabenparallel im \code{JobScheduler} & Jeder Durchlauf nutzt alle Kerne; zusätzlich laufen Vorschau, Export, Miniaturen und Speichern gleichzeitig mit festen Prioritäten. Gemeinsame Daten sind unveränderlich, deshalb braucht die Pipeline keine Sperren (Kapitel~\ref{sec:nebenl}). & NF-PERF-04, -05, -10 bis -12, NF-ARC-16\\
+  AE-16 & Rückgängig-Verlauf nur im Arbeitsspeicher & Die Begleitdatei enthält nur den aktuellen Stand und bleibt klein (wenige KB). Der Verlauf gilt für die Sitzung; das Original bleibt ohnehin unverändert. & LF-EDT-15, LF-DAT-01\\
+  AE-17 & CPU-Kernels mit Google Highway (SIMD, Auswahl zur Laufzeit) und oneTBB (entschieden 22.10.2026, D-13, vormals OE-01) & Benchmark-Prototyp: bei 8 und mehr Threads gleichwertig zu Halide (speichergebunden), einkernig 1,5- bis 2,5-mal schneller; fügt sich ohne Umweg in das Arenenmodell (Kapitel~\ref{sec:nebenl}) ein; kleine Abhängigkeit (der Halide-Port baut LLVM). & NF-PERF-03, -05\\
+  \bottomrule
+\end{xltabular}
+\end{small}
+
+\paragraph{Offene Entscheidungen.}
+\begin{small}
+\begin{xltabular}{\textwidth}{@{}l L{4.4cm} Y@{}}
+  \toprule
+  \rowcolor{kopf}\textbf{ID} & \textbf{Frage} & \textbf{Vorschlag}\\
+  \midrule
+  \endhead
+  OE-02 & Vulkan direkt (z.\,B.\ mit Kompute) oder über WebGPU (wgpu-native) & Entscheidung erst bei Umsetzung des GPU-Backends in Version~1.1 (D-03).\\
+  OE-03 & Lizenzmodell & Beeinflusst die Einbindung von Qt (LGPL-3) und die Bibliotheksauswahl. Derzeit ist Qt unter Windows dynamisch gelinkt (vcpkg-Triplet \code{x64-windows}), unter Linux statisch (vcpkg-Triplet \code{x64-linux}); ob das für die Auslieferung zulässig ist bzw.\ Qt dynamisch gelinkt werden muss, hängt an dieser Entscheidung (D-16, K-M10-18). Ebenso die Variante von LibRaw (LGPL-2.1 oder CDDL-1.0, K-M4-10).\\
+  \bottomrule
+\end{xltabular}
+\end{small}
+
+%% =====================================================================
+\Section{Systemkontext}
+%% =====================================================================
+Das System besteht aus einem Programm, der grafischen Anwendung \code{autoneg}. Ein Kommandozeilenprogramm ist nicht vorgesehen (K-M10-18; Abweichung von LF-BAT-11, Kann). Es greift auf keine Netzwerkdienste zu (NF-REL-04).
+
+\begin{center}
+\begin{tikzpicture}[uml, node distance=1.2cm]
+  \node[box, fill=kern, minimum width=5.4cm, minimum height=2.4cm, font=\sffamily\small] (sys)
+    {\stereo{system}\\\textbf{AutoNeg}\\[2pt]\scriptsize autoneg};
+  \node[box, minimum width=3.6cm, above=1.4cm of sys] (scans) {\stereo{external}\\\textbf{Scan-Ordner}\\RAW, DNG, TIFF, JPEG\\(lokal oder NAS)};
+  \node[box, minimum width=3.6cm, left=1.6cm of sys] (user) {\stereo{actor}\\\textbf{Fotograf}};
+  \node[box, minimum width=3.6cm, right=1.6cm of sys] (exp) {\stereo{external}\\\textbf{Exportziel}\\TIFF, JPEG, PNG, JPEG XL, PDF};
+  \node[box, minimum width=3.6cm, below right=1.4cm and -1.4cm of sys] (prn) {\stereo{external}\\\textbf{Drucker}\\Systemdruckdienst};
+  \node[box, minimum width=3.6cm, above=1.4cm of exp] (os) {\stereo{external}\\\textbf{Betriebssystem}\\Monitor-ICC-Profil};
+  \node[box, dashed, minimum width=3.6cm, above=1.4cm of user] (gpu) {\stereo{external}\\\textbf{Grafiktreiber}\\Vulkan (Version~1.1)};
+  \draw[assoc] (scans) -- node[lbl, right]{liest (nur lesend)} (sys);
+  \draw[assoc] (user) -- node[lbl, above]{bedient autoneg} (sys);
+  \draw[assoc] (sys) -- node[lbl, above]{schreibt} (exp);
+  \draw[assoc] (sys.south -| prn.north) -- node[lbl, right]{Kontaktabzug} (prn.north);
+  \draw[assoc] (os) -- node[lbl, above, sloped]{Profil} (sys);
+  \draw[dep] (sys) -- node[lbl, above, sloped]{Rechenaufträge} (gpu);
+\end{tikzpicture}
+\end{center}
+%% =====================================================================
+\Section{Bausteinsicht}
+%% =====================================================================
+
+\Subsection{Schichten und Pakete}
+Die Software gliedert sich in fünf Schichten. Abhängigkeiten verlaufen nur nach unten bzw.\ nach innen; die Adapter sind die einzige Ausnahme, denn sie hängen von den Schnittstellen des Kerns ab, die sie implementieren (Abhängigkeitsumkehr). Das Programm \code{autoneg} bildet die Kompositionswurzel und kennt als einziges alle Schichten.
+
+\begin{center}
+\begin{tikzpicture}[uml]
+  %% Programm
+  \node[pkg=white] (gui) at (4.2,0) {\stereo{executable}\\\textbf{autoneg}};
+  %% Oberfläche
+  \node[pkg=ui] (ui) at (4.2,-2.2) {\textbf{autoneg::ui}\\Qt-Oberfläche};
+  %% Anwendung
+  \node[pkg=anw, minimum width=4cm] (appl) at (8,-4.4) {\textbf{autoneg::application}\\Befehle, Dienste, Jobs};
+  %% Kern
+  \node[pkg=kern] (model)    at (2.2,-7.0)  {\textbf{autoneg::model}\\Rollen, Bearbeitungsliste};
+  \node[pkg=kern] (image)    at (6.1,-7.0)  {\textbf{autoneg::image}\\Bildpuffer};
+  \node[pkg=kern] (ports)    at (10.0,-7.0) {\textbf{autoneg::ports}\\Schnittstellen};
+  \node[pkg=kern] (layout)   at (13.9,-7.0) {\textbf{autoneg::layout}\\Kontaktabzug};
+  \node[pkg=kern] (pipeline) at (6.1,-8.75)  {\textbf{autoneg::pipeline}\\Kompilieren, Ausführen};
+  \node[pkg=kern] (steps)    at (10.0,-8.75) {\textbf{autoneg::steps}\\Verarbeitungsschritte};
+  \node[pkg=kern] (analysis) at (13.9,-8.75) {\textbf{autoneg::analysis}\\Erkennung, Messung};
+  \node[pkg=kern] (base)     at (2.2,-8.75)  {\textbf{autoneg::base}\\Fehler, Geometrie};
+  \begin{scope}[on background layer]\node[frame=kern!40, fit=(model)(layout)(base)(analysis), inner ysep=9pt]{};\end{scope}
+  %% Adapter
+  \node[pkg=adp] (a1) at (1.4,-11.6) {\textbf{::libraw}\\RAW};
+  \node[pkg=adp] (a2) at (4.7,-11.6) {\textbf{::oiio}\\Bilddateien};
+  \node[pkg=adp] (a3) at (8.0,-11.6) {\textbf{::lcms}\\Farbmanagement};
+  \node[pkg=adp] (a4) at (11.3,-11.6) {\textbf{::opencv}\\Bildanalyse};
+  \node[pkg=adp] (a5) at (14.6,-11.6) {\textbf{::json}\\Datenhaltung};
+  \node[pkg=adp] (a6) at (1.4,-13.2) {\textbf{::xxhash}\\Prüfsumme};
+  \node[pkg=adp] (a7) at (4.7,-13.2) {\textbf{::qtprint}\\PDF, Druck};
+  \node[pkg=adp] (a8) at (8.0,-13.2) {\textbf{::spdlog}\\Protokoll};
+  \node[pkg=adp] (a11) at (11.3,-13.2) {\textbf{::tbb}\\Arenen, Threads};
+  \node[pkg=adp] (a9) at (14.6,-13.2) {\textbf{backend::cpu}\\Rechenkern CPU};
+  \node[pkg=opt, dashed] (a10) at (14.6,-14.8) {\textbf{backend::vulkan}\\GPU (Version~1.1)};
+  \begin{scope}[on background layer]\node[frame=adp!40, fit=(a1)(a5)(a6)(a10), inner ysep=9pt]{};\end{scope}
+  \node[frame=adp!40, fill=none, fit=(a1)(a5)(a6)(a10), inner ysep=9pt,
+        label={[draw, fill=adp!40, anchor=south west, inner sep=2pt, xshift=-0.2pt, font=\sffamily\scriptsize\bfseries]north west:Adapter \textmd{(autoneg::adapter, autoneg::backend)}}] (fadp) {};
+  \node[frame=kern!40, fill=none, fit=(model)(layout)(base)(analysis), inner ysep=9pt,
+        label={[draw, fill=kern!40, anchor=south west, inner sep=2pt, xshift=-0.2pt, font=\sffamily\scriptsize\bfseries]north west:Kern}] (fkern) {};
+  %% Abhängigkeiten
+  \draw[dep] (gui) -- node[lbl, left]{\stereo{use}} (ui);
+  \draw[dep] (ui.south) |- node[lbl, pos=0.75, above]{\stereo{use}} (appl.west);
+  \draw[dep] (gui.east) -| ([xshift=-6mm]appl.north);
+  \draw[dep] (appl.south) -- node[lbl, right]{\stereo{use}} (appl.south |- fkern.north);
+  \draw[dep] (gui.east) -- (16.35,0) |- node[lbl, pos=0.25, left]{\stereo{create}} (fadp.east);
+  \draw[real] (fadp.north -| 10.0,0) -- node[lbl, right]{\stereo{realize} autoneg::ports} (fkern.south -| 10.0,0);
+\end{tikzpicture}
+\end{center}
+
+Die Oberfläche darf außer der Anwendung auch die Kernpakete direkt verwenden (A-09), z.\,B.\ \code{EditList}, \code{Histogram}, \code{ImageBuffer} und \code{ContactSheetSpec}; Abhängigkeiten zeigen weiterhin nur nach innen. Der gestrichelte Baustein \code{backend::vulkan} existiert in Version~1.0 nicht (D-03). Alle eigenen Module sind statische Bibliotheken (A-12); ladbare Erweiterungsmodule (NF-ARC-11) folgen später.
+
+\Subsection{Abhängigkeiten im Kern}
+\begin{center}
+\begin{tikzpicture}[uml]
+  \node[pkg=kern] (steps)    at (0,0)    {\textbf{autoneg::steps}};
+  \node[pkg=kern] (pipeline) at (4.2,0)  {\textbf{autoneg::pipeline}};
+  \node[pkg=kern] (analysis) at (8.4,0)  {\textbf{autoneg::analysis}};
+  \node[pkg=kern] (layout)   at (12.6,0) {\textbf{autoneg::layout}};
+  \node[pkg=kern] (ports)    at (6.3,-2.4) {\textbf{autoneg::ports}};
+  \node[pkg=kern] (model)    at (3.0,-4.8) {\textbf{autoneg::model}};
+  \node[pkg=kern] (image)    at (9.6,-4.8) {\textbf{autoneg::image}};
+  \node[pkg=kern] (base)     at (6.3,-7.2) {\textbf{autoneg::base}};
+  \draw[dep] (steps) -- (pipeline);
+  \draw[dep] (pipeline) -- (ports);
+  \draw[dep] (analysis) -- (ports);
+  \draw[dep] (steps) -- node[lbl, above, sloped]{A-05} (ports);
+  \draw[dep] (ports) -- node[lbl, above, sloped]{A-06} (layout);
+  \draw[dep] (ports) -- (model);
+  \draw[dep] (ports) -- (image);
+  \draw[dep] (model) -- (base);
+  \draw[dep] (image) -- (base);
+  \draw[dep] (layout.south) -- (12.6,-6.0) -| ([xshift=4mm]model.south);
+\end{tikzpicture}
+\end{center}
+\code{autoneg::base} ist die Grundlage aller Pakete und hängt von nichts ab außer der Standardbibliothek von C++ (D-11): Fehlertyp \code{Error} mit \code{ErrorCode}, \code{Expected<T>}, Vektor- und Matrixtypen, \code{Size}, \code{Bytes} und ein deterministischer Hasher. \code{autoneg::model} und \code{autoneg::image} hängen nur von \code{autoneg::base} ab. Die Wertetypen, die Ports und Pipeline gemeinsam brauchen (\code{PixelProgram}, \code{Lut1D}, \code{Lut3D}, \code{WarpPlan}, \code{Histogram}, \code{CancelToken}), liegen in \code{autoneg::image}; die zugehörigen Builder bleiben in \code{autoneg::pipeline} (A-01). Damit gibt es keinen Zyklus zwischen \code{ports} und \code{pipeline}/\code{analysis}. \code{autoneg::steps} hängt zusätzlich von \code{autoneg::ports} ab (A-05: \code{ExecContext} enthält das Rechen-Backend), \code{autoneg::ports} von \code{autoneg::layout} (A-06: \code{RenderedPage} enthält ein \code{PageLayout}). Direkte Abhängigkeiten auf \code{model}, \code{image} und \code{base}, die bereits mittelbar bestehen, sind nicht eingezeichnet. \code{autoneg::steps} kennt nur die abstrakten Schritt-Klassen aus \code{autoneg::pipeline}, nicht umgekehrt: Die Pipeline findet Schritte ausschließlich über die \code{StepRegistry} (NF-ARC-04).
+
+\Subsection{Module und Abhängigkeitsregeln}
+\begin{small}
+\begin{xltabular}{\textwidth}{@{}L{4.0cm} Y L{4.3cm}@{}}
+  \toprule
+  \rowcolor{kopf}\textbf{CMake-Ziel} & \textbf{Inhalt} & \textbf{darf abhängen von}\\
+  \midrule
+  \endhead
+  \code{autoneg\_base} & Fehler (\code{Error}, \code{Expected<T>}), Vektoren und Matrizen, Größen, Bytes, deterministischer Hasher (D-11) & --\\
+  \code{autoneg\_model} & Rolle, Bild, Bearbeitungsliste, Verlauf, Wertetypen, \code{JsonValue} & base\\
+  \code{autoneg\_image} & Bildpuffer, Speicherort, Kacheln, gemeinsame Wertetypen (Punktprogramm, Verzerrung, Histogramm, Abbruch) & base\\
+  \code{autoneg\_ports} & Schnittstellen zu allen Fremdbibliotheken & base, model, image, layout\\
+  \code{autoneg\_pipeline} & Schritt-Abstraktion, Registry, Compiler, Ausführung, Cache & base, model, image, ports\\
+  \code{autoneg\_steps} & Alle Verarbeitungsschritte, Multigrade-Modell & base, model, image, ports, pipeline\\
+  \code{autoneg\_analysis} & Bildfeld, Filmrand, Basis, Schräglage, Auto-Tonwerte, Histogramm & base, model, image, ports\\
+  \code{autoneg\_layout} & Seitenlayout Kontaktabzug (reine Geometrie) & base, model\\
+  \code{autoneg\_application} & Befehle, Verlauf, Dienste, Jobs, Sofortspeichern & alle Kernmodule\\
+  \code{autoneg\_ui} & Qt-Fenster, Werkzeuge, Modelle für Listen & application, alle Kernmodule, Qt~6 (A-09)\\
+  \code{autoneg\_adapter\_*},\newline \code{autoneg\_backend\_*} & je eine Fremdbibliothek & base, ports, model, image, \emph{eine} Fremdbibliothek; \code{adapter\_qtprint} zusätzlich layout (A-10)\\
+  \code{autoneg} & Kompositionswurzel, \code{main()} & alles außer Fremdbibliotheken\\
+  \bottomrule
+\end{xltabular}
+\end{small}
+
+Ergänzungen (A-10): oneTBB ist zwei Modulen zugeordnet, \code{autoneg\_adapter\_tbb} (Arenen, \code{ITaskExecutor}) und \code{autoneg\_backend\_cpu} (\code{tbb::parallel\_for} in den Kernels, läuft in der vom Executor betretenen Arena). Header des Betriebssystems (\code{windows.h}, \code{unistd.h}, \code{sys/\dots}) sind nur in Adaptern und im Backend erlaubt; plattformabhängiger Code bleibt so an wenigen Stellen. Vulkan-Header sind in Version~1.0 nirgends erlaubt. Das Programm bindet keine Fremd-Header ein; auch \code{QApplication} entsteht in \code{autoneg::ui}.
+
+Eine CI gibt es nicht (D-08). Die Regeln werden lokal bei jedem Build durchgesetzt (NF-ARC-01 bis -03): Das Prüfskript \code{tools/check\_architecture.py} mit den Regeln in \code{tools/architecture\_rules.json} läuft als Build-Ziel \code{check\_architecture} und als CTest mit Label \code{arch}; ein Verstoß bricht den Build ab. Es prüft die direkten Abhängigkeiten jedes CMake-Ziels gegen die Erlaubnisliste, den Abhängigkeitsgraphen auf Zyklen und die Includes, sodass Header einer Fremdbibliothek nur im zugehörigen Adapter vorkommen. Abhängigkeiten, deren Typen in öffentlichen Headern stehen, werden \code{PUBLIC} verlinkt, alle übrigen \code{PRIVATE} (A-05).
+
+\Subsection{Ports und Adapter}
+Jede Schnittstelle in \code{autoneg::ports} wird von genau einem Adapter implementiert. Das Rechen-Backend hat in Version~1.0 nur die Implementierung \code{CpuBackend}; ein GPU-Backend folgt in Version~1.1 (D-03). Für die vorbereiteten Schnittstellen \code{IInferenceRuntime} (NF-ARC-07, D-04) und \code{IFilmProfileSource} (NF-ARC-15) gibt es nur Platzhalter in \code{autoneg::application} (\code{NoInferenceRuntime}, \code{NoFilmProfiles}); für einen Bau ohne Qt dient \code{NoDocumentRenderer}. \code{FileThumbnailCache} liegt im Adapter \code{json}, weil er wie die übrigen Dateien im Benutzerverzeichnis über den \code{AtomicFileWriter} schreibt (K-M8-03). Die Persistenz-Schnittstellen sind in zwei Adapter gebündelt: einer für die Dateien im Scan-Ordner (Begleitdateien, Rollendatei), einer für die Dateien im Benutzerverzeichnis (Einstellungen, Vorlagen).
+
+\begin{center}
+\begin{tikzpicture}[uml]
+  \def\rowh{0.78}
+  \foreach \i/\p in {0/IRawDecoder, 1/IImageReader, 2/IImageWriter, 3/IColorEngine, 4/IVision,
+      5/IComputeBackend, 6/ITaskExecutor, 7/IRollRepository, 8/IEditRepository, 9/IPresetRepository, 10/ISettingsStore,
+      11/ICacheStore, 12/IDocumentRenderer, 13/IContentHasher, 14/ILogger} {
+    \node[box, fill=kern, minimum width=3.3cm, minimum height=0.6cm, anchor=west] (p\i) at (4.0,-\i*\rowh) {\textbf{\p}};
+  }
+  \foreach \i/\a/\l in {0/LibRawDecoder/LibRaw, 1/OiioImageReader/OpenImageIO, 2/OiioImageWriter/OpenImageIO,
+      3/LcmsColorEngine/Little CMS 2, 4/OpenCvVision/OpenCV 4, 5/CpuBackend/Highway + oneTBB,
+      6/TbbTaskExecutor/oneTBB,
+      11/FileThumbnailCache/Dateisystem, 12/QtDocumentRenderer/Qt 6, 13/XxHasher/xxHash, 14/SpdLogger/spdlog} {
+    \node[box, fill=adp, minimum width=3.3cm, minimum height=0.6cm, anchor=west] (a\i) at (8.5,-\i*\rowh) {\textbf{\a}};
+    \node[box, minimum width=2.6cm, minimum height=0.6cm, anchor=west] (l\i) at (13.0,-\i*\rowh) {\l};
+    \draw[real] (a\i) -- (p\i);
+    \draw[dep] (a\i) -- (l\i);
+  }
+  %% JSON-Dateien
+  \node[box, fill=adp, minimum width=3.3cm, minimum height=1.3cm, anchor=west] (a7) at (8.5,-7.5*\rowh) {\textbf{JsonSidecarStore}\\Scan-Ordner};
+  \node[box, fill=adp, minimum width=3.3cm, minimum height=1.3cm, anchor=west] (a9) at (8.5,-9.5*\rowh) {\textbf{JsonConfigStore}\\Benutzerverzeichnis};
+  \node[box, minimum width=2.6cm, minimum height=1.9cm, anchor=west] (l7) at (13.0,-8.5*\rowh) {nlohmann/json};
+  \draw[dep] (a7.east) -- (a7.east -| l7.west);
+  \draw[dep] (a9.east) -- (a9.east -| l7.west);
+  \foreach \i in {7,8} { \draw[real] (a7.west |- p\i.east) -- (p\i.east); }
+  \foreach \i in {9,10} { \draw[real] (a9.west |- p\i.east) -- (p\i.east); }
+  %% Nutzer der Ports
+  \node[box, fill=kern, minimum width=3.2cm, minimum height=4.0cm, anchor=west] (core) at (0,-3.0*\rowh) {\textbf{autoneg::pipeline}\\\textbf{autoneg::analysis}\\[3pt]Bilddaten, Farbe,\\Rechnen, Analyse};
+  \node[box, fill=anw, minimum width=3.2cm, minimum height=5.0cm, anchor=west] (appl) at (0,-10.5*\rowh) {\textbf{autoneg::application}\\[3pt]Jobs (Arenen),\\Datenhaltung,\\Kontaktabzug,\\Prüfsumme,\\Protokoll};
+  \node[frame=none, fill=none, draw, dashed, inner sep=4pt, fit=(p0)(p14)] (portframe) {};
+  \node[font=\sffamily\scriptsize\bfseries, anchor=south] at (portframe.north) {autoneg::ports \textmd{\stereo{interface}}};
+  \node[font=\sffamily\scriptsize\bfseries, anchor=south] at ([yshift=4pt]a0.north) {Adapter};
+  \node[font=\sffamily\scriptsize\bfseries, anchor=south] at ([yshift=4pt]l0.north) {Fremdbibliothek};
+  \node[font=\sffamily\scriptsize\bfseries, anchor=south] at ([yshift=4pt]core.north) {Nutzer};
+  \draw[dep] (core.east) -- node[lbl, above]{\stereo{use}} (core.east -| portframe.west);
+  \draw[dep] (appl.east) -- node[lbl, above]{\stereo{use}} (appl.east -| portframe.west);
+\end{tikzpicture}
+\end{center}
+%% =====================================================================
+\Section{Verarbeitungspipeline}\label{sec:pipeline}
+%% =====================================================================
+
+\Subsection{Grundprinzip: eine Pipeline, viele Parameter}
+Die vielen Einstellmöglichkeiten führen \emph{nicht} zu vielen Pipelines. Jede Einstellung ist ein Parameter genau einer Stufe, und jede Stufe entspricht genau einer Eintragsart der Bearbeitungsliste (LF-LST-02). Es gibt deshalb eine einzige, fest geordnete Stufenfolge. Aus der aktuellen Bearbeitungsliste übersetzt der \code{PipelineCompiler} bei jeder Änderung einen konkreten Ausführungsplan:
+
+\begin{enumerate}
+  \item Stufen ohne Eintrag oder mit Neutralwerten (\code{IStep::isNeutral}) entfallen ersatzlos und kosten nichts.
+  \item Stufen, die der Filmtyp nicht vorsieht, entfallen (Tabelle~\ref{tab:filmtyp}).
+  \item Aufeinanderfolgende \emph{punktweise} Stufen (P) werden zu einem einzigen Punktprogramm zusammengefasst und in einem Speicherdurchlauf gerechnet; ebenso aufeinanderfolgende \emph{geometrische} Stufen (G) zu einer einzigen Verzerrung.
+  \item Stufen mit \emph{Nachbarschaftszugriff} (N) bilden je einen eigenen Durchlauf.
+\end{enumerate}
+
+Die Automatiken (Bildfelderkennung, Basismessung, Auto-Tonwerte) sind keine Stufen. Sie lesen ein Zwischenbild an einem Abgriffpunkt und schreiben ihr Ergebnis als gewöhnlichen Eintrag in die Bearbeitungsliste (AE-03). Die Pipeline selbst rechnet damit ausschließlich Parameter und ist vollständig reproduzierbar.
+
+\Subsection{Stufenfolge}
+Die Reihenfolge der Stufen ist zugleich die Reihenfolge der Einträge in der Bearbeitungsliste (LF-LST-04). Art: \textbf{P} punktweise, \textbf{G} geometrisch, \textbf{N} Nachbarschaft, \textbf{S} Steuerung (verändert keine Pixel, sondern wählt Stufenvarianten), \textbf{Q} Quelle. Gestrichelte Stufen sind intern und erscheinen nicht in der Bearbeitungsliste. A1--A3 sind Abgriffpunkte für Automatiken.
+
+\begin{center}
+\begin{tikzpicture}[uml]
+\node[anchor=south, font=\sffamily\scriptsize\bfseries] at (1.25,0.3) {Phase};
+\node[anchor=south west, font=\sffamily\scriptsize\bfseries] at (2.8,0.3) {Stufe\hspace{4.7cm}Kennung};
+\node[anchor=south, font=\sffamily\scriptsize\bfseries] at (9.85,0.3) {Art};
+\node[anchor=south west, font=\sffamily\scriptsize\bfseries] at (10.25,0.3) {Ausführung (alle Stufen aktiv)};
+\fill[anw] (0,0.25) rectangle (2.5,-0.81);
+\node[align=center, font=\sffamily\scriptsize\bfseries] at (1.25,-0.28) {Quelle};
+\fill[anw!60] (0,-1.27) rectangle (2.5,-3.45);
+\node[align=center, font=\sffamily\scriptsize\bfseries] at (1.25,-2.36) {Geometrie und\\Retusche};
+\fill[kern] (0,-3.91) rectangle (2.5,-7.21);
+\node[align=center, font=\sffamily\scriptsize\bfseries] at (1.25,-5.56) {Konvertierung\\(Dichteraum)};
+\fill[kern!60] (0,-7.27) rectangle (2.5,-9.45);
+\node[align=center, font=\sffamily\scriptsize\bfseries] at (1.25,-8.36) {Abzug};
+\fill[adp] (0,-9.91) rectangle (2.5,-12.09);
+\node[align=center, font=\sffamily\scriptsize\bfseries] at (1.25,-11.00) {Bildgestaltung};
+\fill[adp!60] (0,-12.55) rectangle (2.5,-14.17);
+\node[align=center, font=\sffamily\scriptsize\bfseries] at (1.25,-13.36) {Detail und\\Ausgabe};
+\node[draw, fill=white, dashed, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s0) at (2.8,0.00) {Dekodierung\hfill\textit{SourceProvider}};
+\node[draw, fill=white, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,0.00) {Q};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s1) at (2.8,-0.56) {Leuchtflächenkorrektur\hfill\texttt{autoneg.flatfield}};
+\node[draw, fill=adp, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-0.56) {N};
+\node[circle, draw, fill=white, inner sep=0.6pt, font=\sffamily\tiny\bfseries] at (2.62,-0.56) {A1};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s3) at (2.8,-1.52) {Orientierung (90°, Spiegeln)\hfill\texttt{autoneg.orientation}};
+\node[draw, fill=anw, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-1.52) {G};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s4) at (2.8,-2.08) {Feindrehung\hfill\texttt{autoneg.rotation}};
+\node[draw, fill=anw, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-2.08) {G};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s5) at (2.8,-2.64) {Zuschnitt\hfill\texttt{autoneg.crop}};
+\node[draw, fill=anw, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-2.64) {G};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s6) at (2.8,-3.20) {Staubretusche (manuell)\hfill\texttt{autoneg.retouch}};
+\node[draw, fill=adp, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-3.20) {N};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s8) at (2.8,-4.16) {Filmtyp\hfill\texttt{autoneg.filmmode}};
+\node[draw, fill=white, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-4.16) {S};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s8b) at (2.8,-4.72) {Konvertieren\hfill\texttt{autoneg.convert}};
+\node[draw, fill=white, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-4.72) {S};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s9) at (2.8,-5.28) {S/W-Kanalmischung\hfill\texttt{autoneg.bwmix}};
+\node[draw, fill=kern, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-5.28) {P};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s10) at (2.8,-5.84) {Basiskorrektur\hfill\texttt{autoneg.filmbase}};
+\node[draw, fill=kern, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-5.84) {P};
+\node[draw, fill=white, dashed, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s11) at (2.8,-6.40) {Dichte $D=-\log_{10}T$ (intern)\hfill\texttt{autoneg.density}};
+\node[draw, fill=kern, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-6.40) {P};
+\node[circle, draw, fill=white, inner sep=0.6pt, font=\sffamily\tiny\bfseries] at (2.62,-6.40) {A2};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s12) at (2.8,-6.96) {Tonwertgrenzen, Inversion\hfill\texttt{autoneg.densityrange}};
+\node[draw, fill=kern, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-6.96) {P};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s13) at (2.8,-7.52) {Belichtung\hfill\texttt{autoneg.exposure}};
+\node[draw, fill=kern, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-7.52) {P};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s14) at (2.8,-8.08) {Weißabgleich, Filterung\hfill\texttt{autoneg.whitebalance}};
+\node[draw, fill=kern, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-8.08) {P};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s15) at (2.8,-8.64) {Gradation (Multigrade)\hfill\texttt{autoneg.gradation}};
+\node[draw, fill=kern, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-8.64) {P};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s16) at (2.8,-9.20) {Gradation Farbe\hfill\texttt{autoneg.colorgrade}};
+\node[draw, fill=kern, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-9.20) {P};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s18) at (2.8,-10.16) {Lichter und Tiefen\hfill\texttt{autoneg.shadowshighlights}};
+\node[draw, fill=adp, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-10.16) {N};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s19) at (2.8,-10.72) {Kontrast\hfill\texttt{autoneg.contrast}};
+\node[draw, fill=kern, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-10.72) {P};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s20) at (2.8,-11.28) {Tonwerte und Kurven\hfill\texttt{autoneg.tonecurve}};
+\node[draw, fill=kern, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-11.28) {P};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s21) at (2.8,-11.84) {Sättigung, Dynamik\hfill\texttt{autoneg.saturation}};
+\node[draw, fill=kern, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-11.84) {P};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s23) at (2.8,-12.80) {Rauschminderung\hfill\texttt{autoneg.denoise}};
+\node[draw, fill=adp, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-12.80) {N};
+\node[draw, fill=white, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s24) at (2.8,-13.36) {Schärfen\hfill\texttt{autoneg.sharpen}};
+\node[draw, fill=adp, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-13.36) {N};
+\node[draw, fill=white, dashed, minimum height=0.46cm, text width=6.5cm, inner sep=2pt, anchor=west] (s25) at (2.8,-13.92) {Ausgabetransformation (ICC)\hfill\textit{OutputPass}};
+\node[draw, fill=kern, minimum width=0.46cm, minimum height=0.46cm, inner sep=0pt, font=\sffamily\scriptsize\bfseries] at (9.85,-13.92) {P};
+\node[circle, draw, fill=white, inner sep=0.6pt, font=\sffamily\tiny\bfseries] at (2.62,-13.92) {A3};
+\draw[line width=1.6pt, draw=black!55] (10.35,0.20) -- (10.35,-0.20);
+\node[anchor=west, font=\sffamily\scriptsize] at (10.5,0.00) {Quelle, einmal je Bild};
+\draw[line width=1.6pt, draw=black!55] (10.35,-0.36) -- (10.35,-0.76);
+\node[anchor=west, font=\sffamily\scriptsize] at (10.5,-0.56) {Durchlauf 1: Bildoperand};
+\draw[line width=1.6pt, draw=black!55] (10.35,-1.32) -- (10.35,-2.84);
+\node[anchor=west, font=\sffamily\scriptsize] at (10.5,-2.08) {Durchlauf 2: eine Verzerrung};
+\draw[line width=1.6pt, draw=black!55] (10.35,-3.00) -- (10.35,-3.40);
+\node[anchor=west, font=\sffamily\scriptsize] at (10.5,-3.20) {Durchlauf 3: nur betroffene Kacheln};
+\draw[line width=1.6pt, draw=black!55] (10.35,-5.08) -- (10.35,-9.40);
+\node[anchor=west, font=\sffamily\scriptsize] at (10.5,-7.24) {Durchlauf 4: ein Punktprogramm};
+\draw[line width=1.6pt, draw=black!55] (10.35,-9.96) -- (10.35,-10.36);
+\node[anchor=west, font=\sffamily\scriptsize] at (10.5,-10.16) {Durchlauf 5: Nachbarschaft};
+\draw[line width=1.6pt, draw=black!55] (10.35,-10.52) -- (10.35,-12.04);
+\node[anchor=west, font=\sffamily\scriptsize] at (10.5,-11.28) {Durchlauf 6: ein Punktprogramm};
+\draw[line width=1.6pt, draw=black!55] (10.35,-12.60) -- (10.35,-13.00);
+\node[anchor=west, font=\sffamily\scriptsize] at (10.5,-12.80) {Durchlauf 7};
+\draw[line width=1.6pt, draw=black!55] (10.35,-13.16) -- (10.35,-13.56);
+\node[anchor=west, font=\sffamily\scriptsize] at (10.5,-13.36) {Durchlauf 8};
+\draw[line width=1.6pt, draw=black!55] (10.35,-13.72) -- (10.35,-14.12);
+\node[anchor=west, font=\sffamily\scriptsize] at (10.5,-13.92) {Durchlauf 9 (mit 6 fusionierbar)};
+\draw[densely dashed, line width=0.7pt, draw=black!70] (0,-1.30) -- (16.2,-1.30);
+\node[anchor=south east, font=\sffamily\scriptsize\bfseries, inner sep=1pt] at (16.2,-1.30) {Cache C1};
+\draw[densely dashed, line width=0.7pt, draw=black!70] (0,-3.94) -- (16.2,-3.94);
+\node[anchor=south east, font=\sffamily\scriptsize\bfseries, inner sep=1pt] at (16.2,-3.94) {Cache C2};
+\draw[densely dashed, line width=0.7pt, draw=black!70] (0,-9.94) -- (16.2,-9.94);
+\node[anchor=south east, font=\sffamily\scriptsize\bfseries, inner sep=1pt] at (16.2,-9.94) {Cache C3};
+\draw[densely dashed, line width=0.7pt, draw=black!70] (0,-12.58) -- (16.2,-12.58);
+\node[anchor=south east, font=\sffamily\scriptsize\bfseries, inner sep=1pt] at (16.2,-12.58) {Cache C4};
+\end{tikzpicture}
+
+\end{center}
+
+Die Ausgabetransformation ist kein registrierter Schritt und hat keinen Eintrag in der Bearbeitungsliste: Farbraum und Bittiefe der Ausgabe kommen aus dem Ausführungsprofil (\code{RenderProfile::output}, K-M3-11). Beim Export und bei Miniaturen rechnet das Backend die Farbumrechnung datenparallel in festen Zeilenblöcken (\code{IComputeBackend::colorTransform}, D-17); für Matrix-Kurven-Profile (sRGB, Adobe RGB, ProPhoto, Grau 2,2) mit einer geschlossenen Form (\code{MatrixShaper}) und SIMD, sonst über Little CMS (D-18). Die Umwandlung in 8 bzw.\ 16 bit übernimmt ebenfalls das Backend (\code{quantize}, K-M10-03).
+
+Die Steuerstufe \code{autoneg.convert} (Konvertieren, Rang 65) verändert keine Pixel: Erst mit ihr wird ein Negativ umgekehrt (K-M10-14). Ohne diesen Eintrag rechnet die Pipeline ein Negativ wie einen Scan ohne Filmtyp, also nur die filmunabhängigen Stufen. Allgemein kennzeichnet \code{StepDescriptor::neededToInvert} die Schritte, die die Umkehrung freigeben; die Pipeline selbst kennt keine Schrittkennungen.
+
+Selbst wenn alle 23 Zeilen der Tabelle aktiv sind (21 registrierte Schritte, Quelle und Ausgabe), entstehen höchstens neun Speicherdurchläufe; ohne Rauschminderung und Schärfen fällt die Ausgabetransformation in Durchlauf~6, und es bleiben sechs. Eine Belichtungsänderung startet an Cache~C2 und rechnet nur die Durchläufe 4 bis 9 neu.
+
+\Subsection{Abgriffpunkte der Automatiken}
+\begin{small}
+\begin{tabularx}{\textwidth}{@{}l L{4.2cm} Y@{}}
+  \toprule
+  \rowcolor{kopf}\textbf{Punkt} & \textbf{Zwischenbild} & \textbf{Genutzt von}\\
+  \midrule
+  A1 & linear, unbeschnitten, nach Flat-Field & Bildfelderkennung und Bereichsklassifikation (LF-GEO-01/02), Basismessung am Filmrand (LF-BAS-01), Schräglage (LF-GEO-03)\\
+  A2 & Dichte, beschnitten & Auto-Tonwertgrenzen (LF-KON-05), automatische Farbneutralisierung (LF-KON-06), statistische Basisschätzung (LF-BAS-05c)\\
+  A3 & Ergebnis im Ausgabefarbraum & Histogramm mit Beschnittanzeige (LF-EDT-13, LF-EDT-14); eine Beschnittwarnung im Bild gibt es auf Wunsch des Nutzers nicht mehr (K-M10-12)\\
+  \bottomrule
+\end{tabularx}
+\end{small}
+
+\Subsection{Varianten nach Filmtyp}
+Die drei Filmtypen sind keine eigenen Pipelines. Eine neue Rolle hat zunächst keinen Filmtyp (\code{FilmType::Unconverted}, K-M10-08); der Scan wird dann unverändert gezeigt, und nur die filmunabhängigen Stufen (Leuchtflächenkorrektur, Geometrie, Retusche) sind aktiv. Den Filmtyp legt der Nutzer beim Import fest; er steht in der Rollendatei und kann je Bild über \code{autoneg.filmmode} abweichen. Die Steuerstufe \code{autoneg.filmmode} legt fest, welche Stufen aktiv sind; einige Stufen rechnen zudem filmtypabhängig (z.\,B.\ wirkt der Weißabgleich bei Negativen als Dichteverschiebung wie eine Filterung am Vergrößerer, bei Dias als lineare Verstärkung).
+
+\begin{table}[h]
+\centering\footnotesize
+\caption{Aktive Stufen je Filmtyp (\textbullet\ aktiv, -- entfällt)}\label{tab:filmtyp}
+\begin{tabular}{@{}lccc@{\hspace{6mm}}lccc@{}}
+  \toprule
+  \rowcolor{kopf}\textbf{Stufe} & \textbf{Farbneg.} & \textbf{S/W} & \textbf{Dia} & \textbf{Stufe} & \textbf{Farbneg.} & \textbf{S/W} & \textbf{Dia}\\
+  \midrule
+  flatfield, Geometrie, retouch & \textbullet & \textbullet & \textbullet & whitebalance & \textbullet & -- & \textbullet\\
+  bwmix & -- & \textbullet & -- & gradation (Multigrade) & -- & \textbullet & --\\
+  filmbase, density & \textbullet & \textbullet & -- & colorgrade & \textbullet & -- & --\\
+  densityrange & \textbullet & \textbullet & \textbullet$^{1}$ & saturation & \textbullet & -- & \textbullet\\
+  exposure & \textbullet & \textbullet & \textbullet & übrige Stufen ab C3 & \textbullet & \textbullet & \textbullet\\
+  convert (Steuerung) & \textbullet$^{2}$ & \textbullet$^{2}$ & -- & & & & \\
+  \bottomrule
+\end{tabular}\\[2pt]
+\footnotesize $^{1}$ beim Dia als lineare Tonwertgrenzen ohne Inversion\quad
+$^{2}$ ohne Eintrag \code{autoneg.convert} entfallen bei Negativen alle filmabhängigen Stufen (wie ohne Filmtyp)
+\end{table}
+
+\Subsection{Ausführungsprofile}
+Dieselbe kompilierte Pipeline wird mit unterschiedlichen \emph{Ausführungsprofilen} (\code{RenderProfile}) gerechnet. Sie unterscheiden sich nur in Auflösung, Kachelung, Cache und Ausgabefarbraum, nicht in den Stufen.
+
+\begin{small}
+\begin{xltabular}{\textwidth}{@{}L{2.2cm} L{3.3cm} L{1.6cm} L{1.7cm} Y@{}}
+  \toprule
+  \rowcolor{kopf}\textbf{Profil} & \textbf{Auflösung} & \textbf{Kacheln} & \textbf{Cache} & \textbf{Ausführung und Ziel}\\
+  \midrule
+  \endhead
+  Vorschau & Proxy in Bildschirmgröße (Pyramidenstufe, max.\ ca.\ 8\,MP) & nein & C1--C4 & Render-Thread, neueste Anfrage gewinnt; $\le$ 100\,ms (NF-PERF-01)\\
+  Detail & volle Auflösung, nur sichtbarer Ausschnitt plus Rand & ja & Ausschnitt & Render-Thread nach der Vorschau; für 100-\%-Ansicht (LF-UI-02)\\
+  Export & volle Auflösung & ja, 1024\,px mit Rand & keiner & Worker-Pool, Durchsatz; $\le$ 10\,s je 100\,MP (NF-PERF-03), Speicher $\le$ 6\,GB (NF-PERF-07)\\
+  Miniatur & 256--1600\,px lange Kante & nein & Miniatur-Cache & Worker-Pool, niedrige Priorität; Filmstreifen und Kontaktabzug (NF-PERF-06, -09)\\
+  Analyse & Proxy ca.\ 2\,MP & nein & C1, C2 & Teilausführung bis A1 bzw.\ A2 (\code{stopAfter})\\
+  \bottomrule
+\end{xltabular}
+\end{small}
+
+\needspace{8\baselineskip}\textbf{\sffamily Wie viele Pipelines?}\par\smallskip
+\begin{small}
+\begin{tabularx}{\textwidth}{@{}L{4.6cm} L{2.8cm} Y@{}}
+  \toprule
+  \rowcolor{kopf}\textbf{Ebene} & \textbf{Anzahl} & \textbf{Bedeutung}\\
+  \midrule
+  Pipeline-Definition & 1 & feste Stufenfolge, registriert in der \code{StepRegistry}\\
+  Filmtyp-Varianten & 3 & Aktivierungsmuster derselben Definition\\
+  Ausführungsprofile & 5 & Vorschau, Detail, Export, Miniatur, Analyse\\
+  Kompilierte Pipelines zur Laufzeit & 1 je Bild und Version & entsteht bei jeder Änderung neu (Mikrosekunden)\\
+  \bottomrule
+\end{tabularx}
+\end{small}
+Es gibt also genau \emph{eine} Pipeline. Zur Laufzeit existiert je geöffnetem Bild eine kompilierte Fassung mit eigenem Stufen-Cache; Export- und Miniatur-Jobs kompilieren ihre eigene Fassung derselben Definition.
+
+\Subsection{Kompilierung am Beispiel}
+Ein Farbnegativ mit Basismessung, Zuschnitt, Belichtungskorrektur und Schärfen ergibt drei Durchläufe in der Bildpipeline und die Ausgabe. Die Rechenschritte der punktweisen Stufen werden zu einem Programm verkettet; aufeinanderfolgende Matrizen und Verschiebungen fasst der \code{PixelProgramBuilder} zusätzlich zusammen.
+
+\begin{center}
+\begin{tikzpicture}[uml]
+  \node[cls2, anchor=north west] (el) at (0,0) {\begin{tabular}{@{}c@{}}\textbf{EditList}\end{tabular}\nodepart{second}\begin{tabular}{@{}l@{}}
+    autoneg.filmmode = Farbnegativ\\ autoneg.convert = an\\ autoneg.crop = (0{,}04; 0{,}06; 0{,}92; 0{,}88)\\ autoneg.filmbase = (0{,}71; 0{,}43; 0{,}28)\\ autoneg.densityrange = auto\\ autoneg.exposure = +0{,}3\,EV\\ autoneg.sharpen = 0{,}6 / 1{,}2\,px\end{tabular}};
+  \node[box, fill=kern, anchor=west, minimum width=2.6cm, minimum height=1.2cm] (pc) at (5.3,-1.25) {\textbf{PipelineCompiler}\\Profil: Export};
+  \node[box, fill=anw, anchor=north west, text width=5.6cm, align=left] (d1) at (9.6,0.2) {\textbf{1 WarpPass}\\ Zuschnitt (affine Abbildung, Lanczos)};
+  \node[box, fill=kern, anchor=north west, text width=5.6cm, align=left] (d2) at ([yshift=-2mm]d1.south west) {\textbf{2 PixelPass} (ein Durchlauf)\\ scale(1/Basis) $\rightarrow$ log10 $\rightarrow$ $-1$ $\rightarrow$ Tonwertgrenzen\\ $\rightarrow$ Belichtungsoffset};
+  \node[box, fill=adp, anchor=north west, text width=5.6cm, align=left] (d3) at ([yshift=-2mm]d2.south west) {\textbf{3 RegionPass}\\ Schärfen (Unscharfmaskierung, Rand 4\,px je Kachel)};
+  \node[box, fill=kern, anchor=north west, text width=5.6cm, align=left] (d4) at ([yshift=-2mm]d3.south west) {\textbf{4 OutputPass}\\ Ausgabe-ICC (\code{colorTransform}) $\rightarrow$ 16 bit (\code{quantize})};
+  \draw[assoc] (el.east |- pc) -- (pc);
+  \draw[assoc] (pc.east) -- ++(0.35,0) |- (d1.west);
+  \draw[assoc] (pc.east) -- ++(0.35,0) |- (d2.west);
+  \draw[assoc] (pc.east) -- ++(0.35,0) |- (d3.west);
+  \draw[assoc] (pc.east) -- ++(0.35,0) |- (d4.west);
+\end{tikzpicture}
+\end{center}
+
+\Subsection{Gradation nach Multigrade}
+Die Stufe \code{autoneg.gradation} bildet die Dunkelkammer nach (LF-KON-09 bis -12). Das \code{MultigradeModel} enthält für 12 Filterstufen (00, 0, $\tfrac12$ bis 5 in halben Stufen; zwischen 00 und 0 gibt es keine Halbstufe) die Kennwerte der Papierkennlinie (ISO-R-Wert, Fuß, Schulter, Belichtungsfaktor) als Tabelle; die ISO-R-Werte stammen aus dem Ilford-Datenblatt MULTIGRADE IV RC DeLuxe, Halbstufen sind linear interpoliert (L-05, K-M3-10). Split-Grade ist ein gewichtetes Mittel der Dichtekurven von Stufe 00 und 5 (\code{splitSoft}, \code{splitHard}). Für die eingestellte Stufe, Zwischenstufe oder Split-Grade-Mischung entsteht daraus eine \code{PaperCurve}, die als eindimensionale Wertetabelle (4096 Stützstellen) in das Punktprogramm eingeht. Der Belichtungsausgleich (LF-KON-10) verschiebt die Kennlinie so, dass ein Mittelgrau unabhängig von der Stufe dieselbe Dichte erhält. Kosten: eine Tabellen-Abfrage je Pixel im ohnehin laufenden Durchlauf~4.
+%% =====================================================================
+\Section{Laufzeitsicht und Nebenläufigkeit}\label{sec:nebenl}
+%% =====================================================================
+
+\Subsection{Ebenen der Parallelität}
+Pipeline und Anwendung sind auf vier Ebenen parallel (NF-PERF-05, -10, -11). Die Ebenen ergänzen sich: Ein Stapelexport nutzt alle Kerne über Ebene~1 bis~3, während die Oberfläche über Ebene~4 gleichzeitig bedienbar bleibt.
+
+\begin{small}
+\begin{xltabular}{\textwidth}{@{}L{2.6cm} Y L{3.7cm} L{2.2cm}@{}}
+  \toprule
+  \rowcolor{kopf}\textbf{Ebene} & \textbf{Was parallel läuft} & \textbf{Mechanismus} & \textbf{Lastenheft}\\
+  \midrule
+  \endhead
+  1 Daten (innerhalb eines Durchlaufs) & Zeilenblöcke eines Bildes in der Vorschau, Kacheln im Export; je Kern zusätzlich SIMD & \code{tbb::parallel\_for} und Google Highway im \code{CpuBackend} (AE-17) & NF-PERF-05\\
+  2 Kacheln (über alle Durchläufe) & Im Export durchläuft jede Kachel alle Durchläufe hintereinander. Der Rand je Kachel ist die Summe der Ränder aller Nachbarschaftsstufen. Derzeit laufen die Kacheln eines Bildes nacheinander; parallel rechnen die Kernels innerhalb der Kachel (Ebene~1, K-M2-10). & \code{TilePlanner}, \code{PipelineExecutor} & NF-PERF-03, -07\\
+  3 Bilder (im Stapel) & Mehrere Bilder gleichzeitig (Export und Felder des Kontaktabzugs), begrenzt durch Threadzahl und Speicherbudget (K-M10-01, K-M10-04) & \code{JobScheduler::\allowbreak parallelFor}, \code{MemoryBudget}, \code{ExportService}, \code{ContactSheetService} & NF-PERF-11\\
+  4 Aufgaben (Anwendung) & Vorschau, Export, Miniaturen, Erkennung und Speichern gleichzeitig mit festen Prioritäten & \code{JobScheduler} über \code{ITaskExecutor} (drei Arenen, Adapter \code{tbb}), eigene Threads für Rendern und Persistenz & NF-PERF-04, -10, -12\\
+  \bottomrule
+\end{xltabular}
+\end{small}
+
+\Subsection{Thread-Modell}
+\begin{center}
+\begin{tikzpicture}[uml]
+  \node[box, fill=ui, minimum width=2.8cm, minimum height=2.6cm, anchor=north west] (ui) at (0,0) {\textbf{UI-Thread}\\(Qt)\\[3pt]Ereignisse, Zeichnen,\\\code{CommandBus},\\\code{EditHistory}};
+  \node[box, fill=anw, minimum width=3.0cm, minimum height=1.1cm, anchor=north west] (rt) at (4.0,0) {\textbf{Render-Thread}\\neueste Anfrage gewinnt};
+  \node[box, fill=anw, minimum width=3.0cm, minimum height=1.1cm, anchor=north west] (pt) at (4.0,-1.5) {\textbf{Persistenz-Thread}\\schreibt Begleitdateien};
+  \node[box, fill=kern, minimum width=3.3cm, minimum height=0.6cm, anchor=north west] (ai) at (8.6,-0.4) {\textbf{Arena Interaktiv}\\Vorschau-Kernels};
+  \node[box, fill=kern, minimum width=3.3cm, minimum height=0.6cm, anchor=north west] (ab) at ([yshift=-2mm]ai.south west) {\textbf{Arena Hintergrund}\\Analyse, Miniaturen};
+  \node[box, fill=kern, minimum width=3.3cm, minimum height=0.6cm, anchor=north west] (as) at ([yshift=-2mm]ab.south west) {\textbf{Arena Stapel}\\Export, Kontaktabzug};
+  \node[draw, fit=(ai)(ab)(as), inner sep=5pt, inner ysep=7pt] (js) {};
+  \node[anchor=south, font=\sffamily\scriptsize\bfseries] at (js.north) {JobScheduler};
+  \node[anchor=west, font=\sffamily\tiny, align=left] at ([xshift=2mm]ai.east) {Priorität hoch};
+  \node[anchor=west, font=\sffamily\tiny, align=left] at ([xshift=2mm]ab.east) {mittel};
+  \node[anchor=west, font=\sffamily\tiny, align=left] at ([xshift=2mm]as.east) {niedrig};
+  \node[box, fill=adp, minimum width=12.2cm, minimum height=0.8cm, anchor=north west] (pool) at (4.0,-4.3) {\textbf{oneTBB-Worker-Pool}: $N$ Threads (Standard: alle logischen Kerne, einstellbar), SIMD je Thread};
+  \draw[assoc] (ui.east |- rt) -- node[lbl, above]{Anfrage} (rt);
+  \draw[assoc] (ui.east |- pt) -- node[lbl, above]{Revision} (pt);
+  \draw[assoc] (ui.south) -- (ui.south |- 0,-3.4) -- node[lbl, above, pos=0.6]{submit(Job)} (9.3,-3.4) -- (js.south -| 9.3,0);
+  \draw[assoc] (rt.east) -- (ai.west);
+  \draw[assoc] (js.south -| 10.25,0) -- (pool.north -| 10.25,0);
+  \draw[dashed, -{Straight Barb[length=1.6mm]}] (pt.south) -- node[lbl, right]{*.autoneg.json} ++(0,-0.9);
+\end{tikzpicture}
+\end{center}
+
+Die drei Arenen teilen sich denselben Worker-Pool. Freie Threads übernehmen Arbeit in der Reihenfolge der Priorität, sodass eine Vorschau auch während eines laufenden Exports innerhalb von 250\,ms fertig wird (NF-PERF-10). Ein Thread wird nie für die Oberfläche reserviert, weil der UI-Thread selbst nicht rechnet.
+
+\begin{small}
+\begin{xltabular}{\textwidth}{@{}L{3.0cm} L{1.8cm} Y@{}}
+  \toprule
+  \rowcolor{kopf}\textbf{Thread} & \textbf{Anzahl} & \textbf{Aufgabe}\\
+  \midrule
+  \endhead
+  UI-Thread (Qt) & 1 & Ereignisse, Zeichnen, Werkzeuge; Besitzer von \code{Session} und \code{EditHistory}. Rechnet nie selbst Bilddaten (NF-PERF-04).\\
+  Render-Thread & 1 & Vorschau und Detailansicht des aktiven Bildes. Neue Anfragen ersetzen wartende; eine laufende wird über das \code{CancelToken} abgebrochen. Die Kernels laufen in der Arena \enquote{Interaktiv}.\\
+  Persistenz-Thread & 1 & Schreiber der Begleitdateien; schreibt je Bild immer den neuesten Stand, atomar und ohne Intervall. Rollendatei und Einstellungen sind klein und werden im aufrufenden (UI-)Thread atomar über den \code{AtomicFileWriter} geschrieben (K-M10-09); Miniaturen schreibt der Miniatur-Job.\\
+  Worker-Pool (oneTBB) & $N$ & Führt alle Rechenaufgaben der drei Arenen aus: Kernels der Durchläufe, Kacheln, Analyse, Miniaturen, Export. Erzeugt und gesteuert über \code{ITaskExecutor} (\code{TbbTaskExecutor}).\\
+  OpenMP (LibRaw) & je nach System & Paralleles Dekodieren innerhalb von LibRaw (vcpkg-Feature \code{openmp}, D-17). Diese Threads folgen nicht der eingestellten Threadzahl; NF-PERF-12 gilt für die Pipeline.\\
+  \bottomrule
+\end{xltabular}
+\end{small}
+
+\Subsection{Speicherbudget im Stapel}
+Der Stapelexport rechnet mehrere Bilder gleichzeitig über \code{JobScheduler::parallelFor}; der Job selbst arbeitet als erste Bahn mit, sodass auch mit einem einzigen Thread keine Verklemmung entsteht (K-M10-01). Die Zahl gleichzeitiger Bilder ist $\min(\text{Threads}, \text{Budget} / \text{Bedarf des größten Bildes})$; der Bedarf wird mit 40\,Byte je Quellpixel angesetzt (\code{ExportService::exportBytesPerPixel}) und aus der Quellgröße ohne Dekodieren ermittelt (\code{IRenderer::info}). Ein Bild, das größer als das Budget ist, läuft allein (\code{MemoryBudget::acquireUpTo}). Der Kontaktabzug rendert seine Felder ebenso parallel (16\,Byte je Quellpixel), und auch Miniaturen fordern einen Anteil am Budget an (K-M10-04, K-M10-05). Nach jedem Bild geben Export und Kontaktabzug die dekodierte Quelle frei, außer beim gerade bearbeiteten Bild (K-M9-05).
+
+Das Speicherbudget ist standardmäßig unbegrenzt, also der ganze Arbeitsspeicher ohne Auslagerung (abgefragt im Adapter \code{tbb}, \code{physicalMemoryBytes}); in den Einstellungen lässt es sich begrenzen, vorgeschlagen werden dann 50\,\% (K-M10-15, Abweichung von NF-PERF-12). Es lässt sich zur Laufzeit ändern (\code{MemoryBudget::setTotal}).
+
+\Subsection{Synchronisationsregeln}
+\begingroup\sloppy
+\begin{itemize}
+  \item \textbf{Unveränderlich teilen:} \code{EditList}, \code{ImageBuffer}, \code{CompiledPipeline} und Rollen-Momentaufnahmen werden als \code{std::shared\_ptr<const T>} zwischen Threads weitergegeben, ohne Sperre.
+  \item \textbf{Ein Besitzer je veränderlichem Zustand:} \code{Session} und \code{EditHistory} gehören dem UI-Thread, das Schreiben der Dateien dem Persistenz-Thread, die Warteschlange der Vorschau dem Render-Thread. Andere Threads schicken Nachrichten, statt zuzugreifen.
+  \item \textbf{Intern synchronisierte Caches:} \code{StageCache} und \code{SourceProvider} schützen ihre Tabellen mit \code{std::mutex} (beim \code{StageCache} ändert auch \code{find} die LRU-Reihenfolge, K-M2-11). Gleichzeitige Anfragen nach derselben Quelle dekodieren nur einmal; alle Anfragenden warten auf dasselbe \code{std::shared\_future} (\enquote{Single Flight}).
+  \item \textbf{Thread-Sicherheit ist Teil jedes Port-Vertrags:} \code{LibRawDecoder} hält einen Pool von LibRaw-Instanzen, weil eine einzelne Instanz nicht threadsicher ist; Farbtransformationen von Little CMS sind nach ihrer Erzeugung threadsicher; OpenImageIO arbeitet ohne eigenen Thread-Pool (Nebenläufigkeit nur über \code{JobScheduler} und oneTBB, K-M4-11); Begleitdateien schreibt nur der Persistenz-Thread; gelesen werden darf beliebig parallel, weil Dateien nur als Ganzes atomar ersetzt werden.
+  \item \textbf{Kooperativer Abbruch:} Kernels prüfen das \code{CancelToken} zwischen Zeilenblöcken und Kacheln; ein Abbruch hinterlässt keine halben Dateien, weil Exporte in eine temporäre Datei geschrieben und erst am Ende umbenannt werden (LF-BAT-09).
+  \item \textbf{Oberfläche nur im UI-Thread:} Ergebnisse erreichen Qt ausschließlich über die \code{QtSessionBridge} mit Qt-Warteschlangenverbindungen.
+  \item \textbf{Bitidentisch trotz Parallelität:} Parallele Summen (Histogramm, Statistiken) verwenden eine feste Blockeinteilung, unabhängig von der Threadzahl. Das Ergebnis hängt damit nicht davon ab, auf wie vielen Kernen gerechnet wurde (NF-QUAL-02).
+  \item \textbf{Nachweis:} Alle Tests laufen zusätzlich lokal mit ThreadSanitizer im Prüfbau \code{linux-tsan} unter WSL (NF-ARC-16, D-08). Dieser Bau ist ohne Oberfläche (Qt unter TSan bräuchte eine instrumentierte Qt) und ohne OpenMP in LibRaw (D-16, D-17).
+\end{itemize}
+\endgroup
+
+\Subsection{Regleränderung: Vorschau und Sofortspeichern}
+Dies ist der einzige Ablauf, der hier beschrieben wird, weil er drei Anforderungen verbindet, die sich gegenseitig nicht ausbremsen dürfen: Vorschau in 100\,ms, sofortiges Speichern und eine flüssige Oberfläche.
+
+\begin{center}
+\begin{tikzpicture}[uml]
+  \foreach \x/\n/\t in {0/ui/{:ToolPanel},2.8/bus/{:CommandBus},5.6/hist/{:EditHistory},8.4/pq/{:PersistenceQueue},11.2/rs/{:RenderService},14.0/ex/{:PipelineExecutor}} {
+    \node[box, minimum width=2.5cm, minimum height=0.6cm, fill=white] (\n) at (\x,0) {\underline{\t}};
+    \draw[dashed, black!60] (\n.south) -- (\x,-9.4);
+  }
+  \tikzset{msg/.style={-{Triangle[length=1.6mm,width=1.4mm]}}, amsg/.style={-{Straight Barb[length=1.6mm]}}, ret/.style={dashed,-{Straight Barb[length=1.6mm]}},
+           act/.style={draw, fill=white, minimum width=1.6mm, inner sep=0pt}}
+  %% Ziehen
+  \node[anchor=west, font=\sffamily\scriptsize\itshape] at (0.1,-0.85) {Regler wird gezogen};
+  \draw[amsg] (0,-1.3) -- node[lbl, above]{previewTransient(list')} (11.2,-1.3);
+  \draw[amsg] (11.2,-1.75) -- node[lbl, above]{execute(Vorschau, ab C2)} (14.0,-1.75);
+  \draw[ret]  (14.0,-2.2) -- node[lbl, above]{Bild} (11.2,-2.2);
+  \draw[ret]  (11.2,-2.55) -- node[lbl, above, pos=0.3]{onPreviewReady} (0,-2.55);
+  \node[draw, dashed, fit={(-1.25,-0.6) (15.25,-2.75)}, inner sep=0pt] (loop) {};
+  \node[draw, fill=white, anchor=north west, font=\sffamily\tiny\bfseries, inner sep=1.5pt] at (loop.north west) {loop};
+  %% Loslassen
+  \node[anchor=west, font=\sffamily\scriptsize\itshape] at (0.1,-3.2) {Regler losgelassen};
+  \draw[msg] (0,-3.65) -- node[lbl, above]{execute(SetEntryCommand)} (2.8,-3.65);
+  \draw[msg] (2.8,-4.1) -- node[lbl, above]{commit(list', label)} (5.6,-4.1);
+  \draw[ret] (5.6,-4.5) -- node[lbl, above]{Revision} (2.8,-4.5);
+  \draw[amsg] (2.8,-4.95) -- node[lbl, above, pos=0.7]{enqueue(frame, Stand)} (8.4,-4.95);
+  \draw[amsg] (8.4,-5.4) -- ++(0.5,0) -- ++(0,-0.35) node[lbl, right, pos=0.5]{Begleitdatei atomar ersetzen} -- ++(-0.5,0);
+  \draw[amsg] (2.8,-6.25) -- node[lbl, above, pos=0.2]{onEditChanged} (0,-6.25);
+  \draw[amsg] (2.8,-6.7) -- node[lbl, above, pos=0.75]{onEditChanged} (11.2,-6.7);
+  \draw[amsg] (11.2,-7.15) -- node[lbl, above]{execute(Vorschau, ab C2)} (14.0,-7.15);
+  \draw[ret]  (14.0,-7.6) -- node[lbl, above]{Bild} (11.2,-7.6);
+  \draw[ret]  (11.2,-8.05) -- node[lbl, above, pos=0.3]{onPreviewReady} (0,-8.05);
+  \node[anchor=west, font=\sffamily\tiny, text width=4.6cm, align=left] at (-1.3,-8.4) {synchron \tikz\draw[msg](0,0)--(0.6,0);\quad asynchron \tikz\draw[amsg](0,0)--(0.6,0);\quad Rückgabe \tikz\draw[ret](0,0)--(0.6,0);};
+\end{tikzpicture}
+\end{center}
+
+Der UI-Thread wartet an keiner Stelle: \code{commit} ist eine reine Speicheroperation (Mikrosekunden), Schreiben und Rechnen laufen in eigenen Threads. Während des Ziehens wird nicht gespeichert; gespeichert wird jede \emph{abgeschlossene} Änderung (LF-DAT-03).
+
+%% =====================================================================
+\Section{Verteilungssicht}
+%% =====================================================================
+Die Software läuft als ein Prozess auf einem Arbeitsplatzrechner. Es gibt keinen Server und keine Netzwerkkommunikation.
+
+\begin{center}
+\begin{tikzpicture}[uml]
+  \newcommand{\cube}[1]{\draw (#1.north west) -- ++(0.25,0.25) -- ($(#1.north east)+(0.25,0.25)$) -- (#1.north east);
+                        \draw ($(#1.north east)+(0.25,0.25)$) -- ($(#1.south east)+(0.25,0.25)$) -- (#1.south east);}
+  %% Artefakte im Betriebssystem
+  \node[box, fill=white, minimum width=3.0cm, anchor=north west] (gui) at (0.6,-1.1) {\stereo{artifact}\\\textbf{autoneg}};
+  \node[box, fill=white, minimum width=3.0cm, anchor=north west] (cli) at (4.0,-1.1) {\stereo{artifact}\\\textbf{Handbuch, Lizenztexte}};
+  \node[box, fill=white, minimum width=6.4cm, anchor=north west, align=left] (libs) at (0.6,-2.3) {\stereo{artifact} \textbf{Fremdbibliotheken} (eigene Module statisch)\\ Qt 6, LibRaw, OpenImageIO, Little CMS, OpenCV,\\ oneTBB, Highway, nlohmann/json, spdlog, xxHash};
+  \node[box, fill=white, minimum width=3.0cm, anchor=north west] (db) at (0.6,-3.95) {\stereo{artifact}\\\textbf{settings.json, presets/}};
+  \node[box, fill=white, minimum width=3.0cm, anchor=north west] (cache) at (4.0,-3.95) {\stereo{artifact}\\\textbf{Miniatur-Cache}};
+  \node[box, fill=white, minimum width=3.0cm, anchor=north west] (log) at (0.6,-5.15) {\stereo{artifact}\\\textbf{autoneg.log}};
+  \node[box, fill=white, minimum width=3.0cm, anchor=north west] (flat) at (4.0,-5.15) {\stereo{artifact}\\\textbf{ICC-Profile}};
+  \coordinate (gtop) at ($(gui.north west)+(0,0.3)$);
+  \node[fit=(gui)(cli)(libs)(flat)(gtop), inner sep=8pt] (os) {};
+  \coordinate (otop) at ($(os.north west)+(0,0.35)$);
+  \node[fit=(os)(otop), inner sep=8pt] (pc) {};
+  \begin{scope}[on background layer]
+    \draw[fill=anw!20] (pc.south west) rectangle (pc.north east);
+    \draw[fill=anw!50] (os.south west) rectangle (os.north east);
+  \end{scope}
+  \node[anchor=north west, font=\sffamily\scriptsize] at (os.north west) {\stereo{execution environment} \textbf{Windows 11 / Linux (x86-64)}};
+  \node[anchor=north west, font=\sffamily\scriptsize] at (pc.north west) {\stereo{device} \textbf{Arbeitsplatzrechner}};
+  \cube{pc}
+  %% externe Knoten
+  \node[box, fill=white, minimum width=3.6cm, minimum height=1.1cm] (nas) at (12.6,-0.9) {\stereo{device}\\\textbf{Datenträger / NAS}\\Scans + *.autoneg.json};
+  \cube{nas}
+  \node[box, fill=white, minimum width=3.6cm, minimum height=1.1cm] (prn) at (12.6,-3.2) {\stereo{device}\\\textbf{Drucker}};
+  \cube{prn}
+  \node[box, fill=opt, dashed, minimum width=3.6cm, minimum height=1.1cm] (gpu) at (12.6,-5.5) {\stereo{device}\\\textbf{GPU} (Version~1.1)};
+  \cube{gpu}
+  \draw[line] (pc.east |- nas) -- node[lbl, above]{Dateisystem} (nas.west);
+  \draw[line] (pc.east |- prn) -- node[lbl, above]{Systemdruckdienst} (prn.west);
+  \draw[line, dashed] (pc.east |- gpu) -- node[lbl, above]{Vulkan-Treiber} (gpu.west);
+\end{tikzpicture}
+\end{center}
+
+\begin{small}
+\begin{tabularx}{\textwidth}{@{}L{2.6cm} L{4.4cm} Y@{}}
+  \toprule
+  \rowcolor{kopf}\textbf{Datei} & \textbf{Ablage (Windows / Linux)} & \textbf{Inhalt}\\
+  \midrule
+  *.autoneg.json, roll.autoneg.json & im Scan-Ordner neben den Scans & Bearbeitung je Bild, Rollendaten (Kapitel~\ref{sec:db})\\
+  settings.json, presets/, flatfield/ & \code{\%APPDATA\%\textbackslash AutoNeg} / \code{\textasciitilde/.config/autoneg} & Einstellungen, Vorlagen, Flat-Field-Kalibrierungen\\
+  sidecars/ & \code{\%APPDATA\%\textbackslash AutoNeg} / \code{\textasciitilde/.config/autoneg} & Ersatzablage für Begleitdateien schreibgeschützter Ordner\\
+  thumbnails/, autoneg.log & \code{\%LOCALAPPDATA\%\textbackslash AutoNeg} / \code{\textasciitilde/.cache/autoneg} & Miniaturen (jederzeit löschbar), Protokoll mit Rotation (NF-REL-03)\\
+  \bottomrule
+\end{tabularx}
+\end{small}
+
+\paragraph{Bau und Auslieferung.} Gebaut wird ausschließlich mit clang: unter Windows mit clang-cl (MSVC-Standardbibliothek und Windows SDK), unter Linux mit clang; GCC dient als zusätzlicher Kompatibilitätsbau (D-02). Die Drittbibliotheken baut vcpkg mit seiner Standard-Toolchain, unter Windows mit dem Triplet \code{x64-windows} (dynamisch), unter Linux mit \code{x64-linux} (statisch); nur der eigene Code wird mit clang übersetzt (A-11). Alle eigenen Module sind statische Bibliotheken (A-12). Die Option \code{AUTONEG\_WITH\_GUI} (Standard an) schaltet Oberfläche, Druck-Adapter und Programm ab, z.\,B.\ im ThreadSanitizer-Bau (D-16). Eine CI gibt es nicht (D-08).
+
+Je Bau gibt es einen Ordner \code{build/<Bau>} mit \code{<Bau>} = \code{Debug\_Win}, \code{Release\_Win}, \code{Debug\_Linux} oder \code{Release\_Linux}. Darin liegt unter \code{autoneg} der ganze CMake-Bau mit dem Programm oben (\code{autoneg} bzw.\ \code{autoneg.exe}) und, nur im Release-Bau, unter \code{installer} das Installationspaket aus dem CMake-Ziel \code{installer} (K-M10-18). Die Prüfbauten für Kompatibilität und Sanitizer liegen außerhalb von \code{build/} in WSL.
+
+Ausgeliefert wird unter Windows ein Installer mit Inno Setup (\code{AutoNeg-<V>-Setup-x64.exe}; für alle Benutzer oder ohne Administratorrechte nur für den eigenen Benutzer; ab Windows~10 1903) und unter Linux ein selbstentpackendes Archiv (\code{AutoNeg-<V>-Linux.sh}, CPack STGZ) statt eines AppImage; dafür ist kein zusätzliches Werkzeug nötig (K-M10-06, K-M10-18; Abweichung von NF-PORT-05). Mitgeliefert werden alle Bibliotheken, die Qt-Plugins, die Laufzeit von Visual~C++ und OpenMP (Windows), die Lizenztexte der Fremdbibliotheken und, falls vorhanden, das Handbuch. Die Deinstallation lässt Einstellungen und Begleitdateien stehen. Qt ist unter Windows dynamisch, unter Linux derzeit statisch gelinkt; ob das für die Auslieferung unter LGPL-3 zulässig ist, gehört zur offenen Entscheidung OE-03 (Lizenzmodell).
+%% =====================================================================
+\Section{Datenhaltung}\label{sec:db}
+%% =====================================================================
+
+\Subsection{Grundsatz}
+Die Software verwendet keine Datenbank. Alle Daten liegen als JSON-Dateien im Dateisystem, jede mit einer Schemaversion (AE-08):
+\begin{itemize}
+  \item Die Bearbeitung eines Bildes steht in einer \emph{Begleitdatei} direkt neben dem Scan. Sie wandert mit dem Bild, wenn der Ordner kopiert, archiviert oder gesichert wird.
+  \item Rollendaten (Film, Entwicklung, Standardeinstellungen der Rolle) stehen in einer \emph{Rollendatei} im selben Ordner.
+  \item Programmeinstellungen, Vorlagen und Flat-Field-Kalibrierungen liegen im Benutzerverzeichnis.
+  \item Die Scans selbst werden nie verändert (NF-REL-01). Der Rückgängig-Verlauf lebt nur im Arbeitsspeicher (AE-16); die Begleitdatei enthält immer genau den aktuellen Stand.
+\end{itemize}
+
+\Subsection{Dateilayout}
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \tikzset{art/.style={box, minimum width=5.6cm, minimum height=0.85cm, anchor=north west, align=center}}
+  %% Scan-Ordner
+  \node[art, fill=white] (scan) at (0.3,-0.7) {\stereo{Scan, nur lesend}\\\textbf{DSC01234.ARW}};
+  \node[art, fill=kern] (side) at (0.3,-2.1) {\stereo{JSON} \textbf{DSC01234.ARW.autoneg.json}\\Bearbeitung dieses Bildes};
+  \node[art, fill=kern] (roll) at (0.3,-3.5) {\stereo{JSON} \textbf{roll.autoneg.json}\\Film, Entwicklung, Rollen-Standard};
+  \node[art, fill=white] (lock) at (0.3,-4.9) {\textbf{.autoneg.lock}\\nur während der Bearbeitung};
+  \node[draw, fit=(scan)(lock), inner sep=6pt, inner ysep=9pt] (fa) {};
+  \node[anchor=south west, font=\sffamily\scriptsize\bfseries] at (fa.north west) {Scan-Ordner (lokal oder NAS)};
+  %% Benutzerverzeichnis
+  \node[art, fill=anw] (set) at (9.6,-0.7) {\stereo{JSON} \textbf{settings.json}\\Programmeinstellungen};
+  \node[art, fill=anw] (pre) at (9.6,-2.1) {\stereo{JSON} \textbf{presets/\textless Art\textgreater/\textless Name\textgreater.json}\\Bearbeitung, Export, Kontaktabzug, Basis};
+  \node[art, fill=anw] (ff) at (9.6,-3.5) {\stereo{JSON + TIFF} \textbf{flatfield/\textless Name\textgreater.*}\\Leuchtflächen-Kalibrierung};
+  \node[art, fill=opt] (fb) at (9.6,-4.9) {\stereo{JSON} \textbf{sidecars/\textless Prüfsumme\textgreater.autoneg.json}\\Ersatzablage bei Schreibschutz};
+  \node[draw, fit=(set)(fb), inner sep=6pt, inner ysep=9pt] (fbz) {};
+  \node[anchor=south west, font=\sffamily\scriptsize\bfseries] at (fbz.north west) {Benutzerverzeichnis};
+  %% Cache
+  \node[art, fill=white] (th) at (9.6,-7.3) {\stereo{JPEG} \textbf{thumbnails/\textless Prüfsumme\textgreater\_\textless Größe\textgreater\_\textless Liste\textgreater.jpg}\\jederzeit löschbar};
+  \node[draw, fit=(th), inner sep=6pt, inner ysep=9pt] (fc) {};
+  \node[anchor=south west, font=\sffamily\scriptsize\bfseries] at (fc.north west) {Cache-Verzeichnis};
+  %% Beziehungen
+  \draw[dep] (side.north) -- node[lbl, right]{beschreibt (1:1)} (scan.south);
+  \draw[line] (roll.north) -- node[lbl, right]{1 : 0..*} (side.south);
+  \draw[dep] (fb.west) -- (7.3,0 |- fb.west) |- node[lbl, pos=0.75, above]{statt neben dem Scan} ([yshift=-1.5mm]side.east);
+  \draw[dep] (th.west) -- (8.4,0 |- th.west) |- node[lbl, pos=0.8, above]{Schlüssel: Prüfsumme} (scan.east);
+\end{tikzpicture}}
+\end{center}
+
+Der Name der Begleitdatei hängt die volle Endung des Scans an (\code{.ARW.autoneg.json}). So kollidieren gleichnamige Scans unterschiedlichen Formats im selben Ordner nicht, und die Zuordnung ist ohne Öffnen der Datei erkennbar.
+
+\Subsection{Begleitdatei je Bild}
+\begin{small}
+\begin{Verbatim}[frame=single, framesep=2mm, fontsize=\scriptsize]
+{ "schema": 1,
+  "app": "AutoNeg 1.0.0",
+  "source": { "file": "DSC01234.ARW", "size": 124518400, "mtime": 1792148400,
+              "hash": "9f2c41d0a7b3e5f1c2d4a6b8e0f1a3c5" },
+  "frameNo": 12,
+  "rating": "keep",
+  "stars": 4,
+  "edits": [
+    { "step": "autoneg.filmmode", "v": 1, "on": true, "origin": "roll",
+      "p": { "type": "bw" } },
+    { "step": "autoneg.crop", "v": 1, "on": true, "origin": "automatic",
+      "p": { "rect": [0.04, 0.06, 0.92, 0.88] } },
+    { "step": "autoneg.convert", "v": 1, "on": true, "origin": "automatic",
+      "p": { "on": true } },
+    { "step": "autoneg.filmbase", "v": 1, "on": true, "origin": "automatic",
+      "p": { "base": [0.71, 0.71, 0.71], "area": [0.01, 0.02, 0.10, 0.05] } },
+    { "step": "autoneg.gradation", "v": 1, "on": true, "origin": "manual",
+      "p": { "grade": 3.5, "compensate": true } }
+  ] }
+\end{Verbatim}
+\end{small}
+Jeder Eintrag trägt Kennung und Version seines Schritts (NF-ARC-09). Unbekannte Felder der Datei sowie Einträge unbekannter Schritte oder einer neueren Schrittversion werden beim Lesen unverändert mitgeführt (\code{SidecarData::extra} als \code{JsonValue}, A-03) und beim Schreiben erhalten. Um bekannte von unbekannten Schritten zu trennen und Parameter typgenau zu lesen, erhält der Adapter einen \code{StepCatalog} (Kennung, Rang, Version, Parametertypen), den die Kompositionswurzel aus der \code{StepRegistry} erzeugt (K-M6-01). Unbekannte Felder \emph{innerhalb} eines bekannten Eintrags gehen verloren. \code{stars} ist die Bewertung mit 0--5 Sternen zusätzlich zu Behalten/Verwerfen (K-M10-12); \code{area} ist der Messbereich der Basis (K-M10-13). Eine typische Begleitdatei ist 1--3\,KB groß.
+
+\Subsection{Rollendatei}
+\begin{small}
+\begin{Verbatim}[frame=single, framesep=2mm, fontsize=\scriptsize]
+{ "schema": 1,
+  "name": "2026-09 Toskana Rolle 3",
+  "filmType": "bw",
+  "film": { "name": "Ilford HP5 Plus", "iso": 400, "developer": "ID-11 1+1, 13 min",
+            "camera": "Leica M6", "shotDate": "2026-09", "notes": "" },
+  "defaults": [ { "step": "autoneg.filmmode", "v": 1, "on": true,
+                  "origin": "manual", "p": { "type": "bw" } } ],
+  "excluded": [ "DSC01250.ARW" ],
+  "contactSheet": { "framesPerStrip": 6, "showRebate": true } }
+\end{Verbatim}
+\end{small}
+Die Bilder der Rolle ergeben sich aus dem Ordner (unterstützte Endungen), sortiert nach Dateiname (K-M8-01). Die Rollendatei enthält deshalb keine Bildliste, die beim Umbenennen veralten könnte; sie nennt nur die beim Import abgewählten Scans (\code{excluded}, K-M10-12). \code{filmType} ist \code{color}, \code{bw}, \code{slide} oder \code{raw} (noch nicht festgelegt, K-M10-08). Unbekannte Felder bleiben in \code{Roll::extra} erhalten (K-M6-02).
+
+\Subsection{Sofortspeichern}
+Jede abgeschlossene Änderung (LF-DAT-03) übergibt der \code{CommandBus} den neuen Stand an die \code{PersistenceQueue}. Der Persistenz-Thread hält je Bild nur den jeweils neuesten Stand. Er schreibt sofort, wenn für dieses Bild kein Schreibvorgang läuft, sonst unmittelbar danach; Zwischenstände schneller Änderungsfolgen werden übersprungen. Ein Intervall gibt es nicht. Geschrieben wird über den \code{AtomicFileWriter}:
+\begin{enumerate}
+  \item JSON in eine temporäre Datei im selben Ordner schreiben (\code{DSC01234.ARW.autoneg.json.tmp}).
+  \item Daten auf den Datenträger erzwingen (\code{fsync} bzw.\ \code{FlushFileBuffers}).
+  \item Zieldatei atomar ersetzen (\code{rename} unter Linux, \code{ReplaceFileW} unter Windows); unter Linux zusätzlich den Ordner synchronisieren.
+\end{enumerate}
+Ein Absturz in jedem Schritt hinterlässt entweder den alten oder den neuen Stand, nie eine halbe Datei; übrig gebliebene \code{.tmp}-Dateien werden beim nächsten Öffnen entfernt. Lokal dauert ein Schreibvorgang etwa 1\,ms, auf einem NAS 10--50\,ms, jeweils im Persistenz-Thread und damit ohne Einfluss auf die Oberfläche. Beim Einfügen auf eine ganze Rolle (LF-BAT-02) entstehen 36 unabhängige Schreibvorgänge; der Rückgängig-Schritt der Gruppe schreibt alle 36 Begleitdateien erneut.
+
+\Subsection{Öffnen und Zuordnen}
+\begin{itemize}
+  \item \textbf{Normalfall:} Zu jedem Scan wird die Begleitdatei über den Namen gefunden. Stimmen Größe und Änderungszeit mit \code{source} überein, gilt sie ohne weitere Prüfung als zugehörig. Die Prüfsumme wird dann nicht neu berechnet, was auf einem NAS bei 36 Dateien à 120\,MB mehrere Sekunden sparen würde.
+  \item \textbf{Abweichung:} Weichen Größe oder Zeit ab, wird die Prüfsumme des Scans berechnet. Stimmt sie, werden nur \code{size} und \code{mtime} aktualisiert; sonst wurde der Scan ersetzt und die Software fragt, ob die Bearbeitung übernommen werden soll.
+  \item \textbf{Umbenannt außerhalb der Software:} Begleitdateien ohne passenden Scan und Scans ohne Begleitdatei werden über die Prüfsumme gepaart und die Begleitdatei umbenannt (LF-DAT-06). Dafür werden nur die Prüfsummen der betroffenen Scans berechnet.
+  \item \textbf{Ohne Begleitdatei:} Der Scan erhält die Standardeinstellungen der Rolle; eine Begleitdatei entsteht erst mit der ersten Änderung.
+\end{itemize}
+
+\Subsection{Schreibgeschützte Ordner}
+Beim Öffnen prüft \code{JsonSidecarStore::writable}, ob im Scan-Ordner geschrieben werden darf. Ist das nicht der Fall (Archiv, schreibgeschütztes NAS, optischer Datenträger), werden die Begleitdateien im Ersatzverzeichnis \code{sidecars/} unter der Prüfsumme des Scans abgelegt, die Rollendatei unter \code{sidecars/roll-<FNV-1a des Ordnerpfads>.autoneg.json} (K-M6-05), und die Oberfläche zeigt einen dauerhaften Hinweis (LF-DAT-05). Beim Lesen hat eine Begleitdatei neben dem Scan Vorrang vor der Ersatzablage. Wird der Ordner später beschreibbar, bietet die Software an, die Dateien neben die Scans zu verschieben.
+
+\Subsection{Konsistenz und Pflege}
+\begin{itemize}
+  \item \textbf{Mehrere Programminstanzen:} Beim Öffnen einer Rolle wird \code{.autoneg.lock} mit Prozesskennung und Rechnername angelegt. Eine zweite Instanz öffnet die Rolle dann nur lesend und weist darauf hin. Verwaiste Sperren (Prozess beendet) werden erkannt und übernommen. Die Sperre setzt und löst \code{IRollRepository::lock}/\code{unlock} (K-M6-03).
+  \item \textbf{Schemaversion:} Ältere Dateien migriert der \code{SchemaMigrator} beim Lesen und schreibt sie bei der nächsten Änderung im aktuellen Schema. Dateien eines neueren Schemas werden nur lesend geöffnet, damit keine Information verloren geht.
+  \item \textbf{Defekte Dateien:} Eine nicht lesbare Begleitdatei wird nach \code{*.autoneg.json.defekt} umbenannt und gemeldet (Fehler \code{Corrupt}; ein ersetzter Scan meldet \code{Conflict}, K-M6-03); das Bild startet mit den Standardeinstellungen der Rolle. Gleiches gilt für \code{settings.json} mit den Standardwerten des Programms.
+  \item \textbf{Miniaturen:} Dateiname aus Prüfsumme, Größenklasse und Prüfsumme der Bearbeitungsliste. Weicht diese ab, wird neu gerechnet. Der Cache ist auf 2\,GB begrenzt und wird nach dem Prinzip \enquote{am längsten nicht genutzt} geleert.
+\end{itemize}
+%% =====================================================================
+\Section{Feinentwurf}\label{sec:fein}
+%% =====================================================================
+Die folgenden Klassendiagramme bilden zusammen das vollständige Klassenmodell von Version~1.0, gegliedert nach Paketen. Klassen anderer Pakete erscheinen nur als Typ in Attributen und Signaturen. Standardtypen werden verkürzt geschrieben (\code{vector}, \code{optional}, \code{expected<T>} steht für \code{base::Expected<T>} = \code{std::expected<T, base::Error>}). Die Diagramme zeigen die tragenden Klassen und Methoden; kleinere Hilfstypen und -methoden der Umsetzung (A-07, K-M1 bis K-M10) sind im Text genannt oder weggelassen.
+
+\Subsection{Basis (autoneg::base)}
+Header-nahes Basispaket ohne Abhängigkeiten (A-04, D-11, K-M1-01): \code{Error} mit \code{code: ErrorCode} (u.\,a.\ \code{InvalidArgument}, \code{NotFound}, \code{TypeMismatch}, \code{Unsupported}, \code{Corrupt}, \code{Conflict}, \code{Cancelled}) und \code{message}, \code{Expected<T>}, \code{makeError()}; die Wertetypen \code{Vec3}, \code{Point2}, \code{Size}, \code{Mat3}, \code{Mat2x3} und \code{Bytes}; ein deterministischer Hasher (FNV-1a mit splitmix64) für \code{EditList::hash} und Cache-Schlüssel, weil \code{std::hash} nicht plattform- und laufübergreifend gleich ist. Wertetypen (\stereo{value}) sind unveränderlich und kopierbar; alle Schnittstellen sind threadsicher, sofern nicht anders vermerkt.
+
+\Subsection{Domänenmodell (autoneg::model)}
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \cls[anchor=north west, at={(0,0)}]{roll}{\textbf{Roll}}{+ id: RollId\\+ name: string\\+ folder: path\\+ filmType: FilmType\\+ film: FilmInfo\\+ defaults: EditList\\+ frames: vector<FrameId>\\+ excluded: vector<string>\\+ extra: JsonValue}{+ indexOf(f: FrameId): int}
+  \cls[anchor=north west, at={(5.6,0)}]{frame}{\textbf{Frame}}{+ id: FrameId\\+ roll: RollId\\+ path: path\\+ frameNo: int\\+ rating: Rating\\+ stars: int \textit{(0--5)}\\+ source: SourceInfo}{}
+  \cls[anchor=north west, at={(11.2,0)}]{fid}{\val{FrameId}}{- hash: array<uint8, 16>}{+ toHex(): string\\+ operator<=>()}
+  \cltwo[anchor=north west, at={([yshift=-9mm]roll.south west)}]{film}{\val{FilmInfo}}{+ filmName: string\\+ iso: int\\+ developer: string\\+ camera: string\\+ shotDate: string\\+ notes: string}
+  \cltwo[anchor=north west, at={([yshift=-9mm]frame.south west)}]{src}{\val{SourceInfo}}{+ width, height: int\\+ make, model: string\\+ format: SourceFormat}
+  \cltwo[anchor=north west, at={([yshift=-9mm]fid.south west)}]{ft}{\enm{FilmType}}{ColorNegative\\BwNegative\\Slide\\Unconverted}
+  \cltwo[anchor=north west, at={([xshift=4mm]ft.north east)}]{rat}{\enm{Rating}}{None\\Keep\\Reject}
+  %% Bearbeitung
+  \cls[anchor=north west, at={(0,-9.2)}]{hist}{\textbf{EditHistory}\\\scriptsize\textit{(nur UI-Thread)}}{- revisions: vector<Revision>\\- cur: size\_t}{+ current(): const EditList\&\\+ currentRevision(): const Revision\&\\+ commit(l, label, g): Revision\\+ undo(): optional<Revision>\\+ redo(): optional<Revision>\\+ canUndo(), canRedo(): bool\\+ size(), position(): size\_t}
+  \cltwo[anchor=north west, at={(5.6,-9.2)}]{rev}{\val{Revision}}{+ seq: int64\\+ list: EditList\\+ label: string\\+ group: UndoGroupId\\+ time: sys\_time}
+  \cls[anchor=north west, at={(10.2,-9.2)}]{el}{\stereo{immutable}\\\textbf{EditList}}{- entries: shared\_ptr<const\\\quad vector<EditEntry>{}>}{+ get(id: StepId): const EditEntry*\\+ with(e: EditEntry): EditList\\+ without(id: StepId): EditList\\+ enabled(id, on: bool): EditList\\+ merge(src, sel): EditList\\+ entries(): span<const EditEntry>\\+ hash(): uint64}
+  \cltwo[anchor=north west, at={([yshift=-9mm]el.south west)}]{ee}{\val{EditEntry}}{+ step: StepId\\+ version: int\\+ rank: int\\+ params: ParamSet\\+ enabled: bool\\+ origin: Origin\\+ copiedFrom: optional<FrameId>}
+  \cls[anchor=north west, at={([yshift=-9mm]rev.south west)}]{ps}{\val{ParamSet}}{- values: vector<Entry>\\\quad\textit{(sortiert nach Name)}}{+ get<T>(name): expected<T>\\+ find(name): const ParamValue*\\+ with(name, v): ParamSet\\+ without(name): ParamSet\\+ entries(): span<const Entry>\\+ hash(): uint64}
+  \cltwo[anchor=north west, at={([yshift=-9mm]hist.south west)}]{pv}{\stereo{variant}\\\textbf{ParamValue}}{double \textbar{} int \textbar{} bool \textbar{} string\\Vec3 \textbar{} NormRect \textbar{} Curve\\SpotList}
+  \cltwo[anchor=north west, at={([yshift=-9mm]ps.south west)}]{sid}{\val{StepId}}{- id: string \textit{(z.\,B. autoneg.exposure)}}
+  \cltwo[anchor=north west, at={([yshift=-6mm]ee.south west)}]{org}{\enm{Origin}}{Manual \textbar{} Automatic \textbar{} Copied\\RollDefault \textbar{} Preset}
+  \cltwo[anchor=north west, at={([yshift=-9mm]pv.south west)}]{geo}{\stereo{value}\\\textbf{NormRect, NormPoint, Curve, Spot}}{NormRect: x, y, w, h (0..1)\\NormPoint: x, y (0..1)\\Curve: points: vector<NormPoint>\\Spot: center, offset: NormPoint;\\\quad radius: double}
+  %% Beziehungen
+  \draw[assoc] (roll.east |- 0,-1.2) -- node[mult, above, pos=0.8]{0..*} node[lbl, below]{frames} (frame.west |- 0,-1.2);
+  \draw[assoc] (frame.east |- 0,-0.6) -- node[mult, above, pos=0.8]{1} (fid.west |- 0,-0.6);
+  \draw[comp] (roll.south) -- (film.north -| roll.south);
+  \draw[comp] (frame.south) -- (src.north -| frame.south);
+  \draw[comp] (hist.east |- 0,-10.0) -- node[mult, above, pos=0.75]{1..*} (rev.west |- 0,-10.0);
+  \draw[comp] (rev.east |- 0,-10.0) -- node[mult, above, pos=0.75]{1} (el.west |- 0,-10.0);
+  \draw[comp] (el.south) -- node[mult, right, pos=0.7]{0..*} (ee.north -| el.south);
+  \draw[comp] (ee.west |- ps.east) -- node[mult, above, pos=0.7]{1} (ps.east);
+  \draw[comp] (ps.west |- pv.east) -- node[mult, above, pos=0.7]{0..*} (pv.east);
+  \draw[assoc] (ee.west |- sid.east) -- (sid.east);
+  \draw[assoc] (ee.south -| org.north) -- (org.north);
+  \draw[dep] (pv.south) -- (geo.north -| pv.south);
+\end{tikzpicture}}
+\end{center}
+\code{EditHistory} ist die einzige veränderliche Klasse des Pakets; sie beginnt mit einer Ausgangsliste (Revision~0), \code{undo}/\code{redo} liefern den danach aktuellen Stand (K-M1-04). \code{EditList::with} und \code{without} liefern neue Listen; sie kopieren den Vektor der Einträge (wenige Einträge, Mikrosekunden), damit \code{entries()} als zusammenhängender \code{span} bleibt (K-M1-03). Die Einträge sind nach Rang, bei gleichem Rang nach Kennung sortiert. Bei \code{merge(src, sel)} bleiben gewählte Arten, die in \code{src} fehlen, im Ziel unverändert. \code{ParamSet} verwendet statt \code{std::flat\_map} einen sortierten Vektor mit gleicher Schnittstelle (D-01); \code{get<T>} wandelt nicht zwischen \code{int} und \code{double} um und meldet \code{NotFound} bzw.\ \code{TypeMismatch} (K-M1-02).
+
+Weitere Wertetypen des Pakets: \code{RollId}, \code{UndoGroupId}, \code{SourceFormat} (\code{Raw}, \code{Dng}, \code{Tiff}, \code{Jpeg}, \code{Png}, \code{Other}) (K-M1-06) sowie \code{JsonValue}, ein kleiner Wertebaum (null, bool, Zahl, Text, Feld, Objekt mit erhaltener Schlüsselreihenfolge) für unbekannte Felder, Vorlagen und Einstellungen; nlohmann/json bleibt im Adapter (A-03, K-M1-05). \code{FilmType::Unconverted} ist der Filmtyp einer neuen Rolle (K-M10-08).
+
+\Subsection{Bildpuffer (autoneg::image)}
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \cls[anchor=north west, at={(0,0)}]{buf}{\stereo{immutable}\\\textbf{ImageBuffer}}{- spec: ImageSpec\\- storage: shared\_ptr<IStorage>}{+ \underline{wrap}, \underline{allocateHost},\\\quad\underline{fromFloats}(\dots): expected<..>\\+ spec(): const ImageSpec\&\\+ location(): MemoryLocation\\+ view(r: Roi): expected<ImageView>\\+ host(): span<const float>\\+ hostBytes(): span<const byte>\\+ storage(), empty(), sizeBytes()}
+  \cltwo[anchor=north west, at={(5.6,0)}]{spec}{\val{ImageSpec}}{+ width, height: int\\+ channels: int\\+ format: PixelFormat\\+ space: ColorSpace}
+  \cltwo[anchor=north west, at={(11.2,0)}]{pf}{\enm{PixelFormat}}{F32 \textbar{} F16 \textbar{} U16 \textbar{} U8}
+  \cltwo[anchor=north west, at={([yshift=-5mm]pf.south west)}]{cs}{\enm{ColorSpace}}{CameraLinear\\WorkingLinear (Rec.~2020)\\Density\\Display \textbar{} Output\\Source \textit{(gelesene Datei)}}
+  \cls[anchor=north west, at={(0,-5.8)}]{ist}{\ifc{IStorage}}{}{+ location(): MemoryLocation\\+ sizeBytes(): size\_t\\+ hostBytes(), hostFloats()\\\quad\textit{(leer bei Gerätespeicher)}}
+  \cls[anchor=north west, at={(0,-9.4)}]{host}{\textbf{HostStorage}}{- data: AlignedVector<float>\\\quad(64-Byte-Ausrichtung)}{}
+  \cls[anchor=north west, at={(5.6,-9.4)}]{dev}{\abs{DeviceStorage}}{}{+ backendId(): string\\\textit{(Ableitung im Backend)}}
+  \cltwo[anchor=north west, at={(5.6,-5.4)}]{ml}{\enm{MemoryLocation}}{Host \textbar{} Device}
+  \cls[anchor=north west, at={(11.2,-5.4)}]{view}{\textbf{ImageView}}{- buf: ImageBuffer \textit{(teilt Speicher)}\\- roi: Roi}{+ row(y: int): span<const float>}
+  \cltwo[anchor=north west, at={(11.2,-8.0)}]{roi}{\val{Roi}}{+ x, y, w, h: int}
+  \cls[anchor=north west, at={(0,-12.0)}]{tg}{\textbf{TileGrid}}{- tiles: vector<Tile>}{+ TileGrid(spec, tile, halo)\\+ tiles(): span<const Tile>\\+ count(): size\_t}
+  \cltwo[anchor=north west, at={(5.6,-12.0)}]{tile}{\val{Tile}}{+ core: Roi \textit{(Ergebnisbereich)}\\+ padded: Roi \textit{(mit Rand)}}
+  \draw[comp] (buf.east |- 0,-0.9) -- (spec.west |- 0,-0.9);
+  \draw[aggr] (buf.south) -- node[mult, right, pos=0.8]{1} (ist.north -| buf.south);
+  \draw[line] (host.north) -- (host.north |- 0,-8.9) coordinate (b1);
+  \draw[line] (dev.north) -- (dev.north |- 0,-8.9) -- (b1);
+  \draw[inh] (b1) -- (ist.south -| b1);
+  \draw[comp] (tg.east |- tile.west) -- node[mult, above, pos=0.75]{0..*} (tile.west);
+  \draw[assoc] (view.south) -- (roi.north -| view.south);
+\end{tikzpicture}}
+\end{center}
+Zusätzlich liegen in \code{autoneg::image} die Wertetypen, die Ports und Pipeline gemeinsam nutzen (A-01, K-M1-09): \code{CancelToken}, \code{Lut1D} (mit \code{channel}, $-1$ = alle Kanäle), \code{Lut3D} (Index $((b\cdot n+g)\cdot n+r)\cdot 3+\text{Kanal}$), \code{PixelOp} und \code{PixelProgram}, \code{WarpPlan} (\code{affine} bildet Ausgabe- auf Eingabekoordinaten ab), \code{Filter} und \code{Histogram}. \code{PixelOp} hält Tabellen als \code{shared\_ptr<const Lut1D>}, damit Programme billig kopierbar bleiben; die Operation \code{Saturate} (Sättigung und Dynamik) ist hinzugekommen (K-M3-04). Die Klassen erscheinen in den folgenden Diagrammen bei ihren Nutzern.
+
+\Subsection{Pipeline: Schritt-Abstraktion (autoneg::pipeline)}
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \cls[anchor=north west, at={(0,0)}]{reg}{\textbf{StepRegistry}}{- steps: vector<unique\_ptr<IStep>{}>}{+ add(s: unique\_ptr<IStep>):\\\quad expected<void>\\+ find(id: StepId): const IStep*\\+ ordered(): span<const IStep*>}
+  \cls[anchor=north west, at={(5.4,0)}]{istep}{\ifc{IStep}}{}{+ descriptor(): const StepDescriptor\&\\+ nature(): StepNature\\+ isNeutral(p: ParamSet): bool\\+ validate(p): expected<void>}
+  \cltwo[anchor=north west, at={(11.2,0)}]{desc}{\val{StepDescriptor}}{+ id: StepId\\+ version, rank: int\\+ name: string\\+ phase: Phase\\+ params: vector<ParamSpec>\\+ films: FilmTypeMask\\+ visible, alwaysActive: bool\\+ cacheAfter, neededToInvert: bool\\+ backends: vector<string>}
+  \cls[anchor=north west, at={(0,-5.1)}]{ctl}{\abs{ControlStep}}{}{+ configure(StepContext\&,\\\quad ParamSet)}
+  \cls[anchor=north west, at={(4.2,-5.1)}]{pw}{\abs{PointwiseStep}}{}{+ emit(PixelProgramBuilder\&,\\\quad ParamSet, StepContext)}
+  \cls[anchor=north west, at={(8.4,-5.1)}]{gm}{\abs{GeometricStep}}{}{+ emit(WarpBuilder\&,\\\quad ParamSet, StepContext)}
+  \cls[anchor=north west, at={(12.6,-5.1)}]{rg}{\abs{RegionStep}}{}{+ halo(p, scale, image: Size):\\\quad int\\+ process(ExecContext\&,\\\quad in, p): ImageBuffer}
+  \cltwo[anchor=north west, at={(0,-7.9)}]{sctx}{\val{StepContext}}{+ film: FilmType\\+ scale: double\\+ source: ImageSpec\\+ base: optional<Vec3>}
+  \cls[anchor=north west, at={(4.2,-7.9)}]{ppb}{\textbf{PixelProgramBuilder}}{- ops: vector<PixelOp>}{+ matrix(m: Mat3)\\+ offset(v), scale(v: Vec3)\\+ log10(), exp10()\\+ lut(l: Lut1D)\\+ clamp(lo, hi: float)\\+ saturate(s, v: double)\\+ build(): PixelProgram}
+  \cls[anchor=north west, at={(8.4,-7.9)}]{wb}{\textbf{WarpBuilder}}{- m: Mat2x3\\- crop: NormRect}{+ orient(q: int, fh, fv: bool)\\+ rotate(deg: double)\\+ crop(r: NormRect)\\+ canvas(): Size\\+ build(): WarpPlan}
+  \cltwo[anchor=north west, at={(12.6,-7.9)}]{ectx}{\val{ExecContext}}{+ backend:\\\quad IComputeBackend\&\\+ cancel: CancelToken\\+ scale: double\\+ tile: optional<Tile>\\+ imageSize: Size\\+ kernel(): KernelContext}
+  \cltwo[anchor=north west, at={(0,-12.4)}]{nat}{\enm{StepNature}}{Control \textbar{} Pointwise\\Geometric \textbar{} Region}
+  \cltwo[anchor=north west, at={(4.2,-12.4)}]{pp}{\val{PixelProgram}\\\scriptsize\textit{(autoneg::image)}}{+ ops: vector<PixelOp>\\PixelOp = variant<Matrix3,\\\quad Offset3, Scale3, Log10,\\\quad Exp10, LutRef, Clamp,\\\quad Saturate>}
+  \cltwo[anchor=north west, at={(8.4,-12.4)}]{wp}{\val{WarpPlan}\\\scriptsize\textit{(autoneg::image)}}{+ affine: Mat2x3\\+ out: Size\\+ filter: Filter}
+  \cltwo[anchor=north west, at={(12.6,-12.4)}]{pspec}{\val{ParamSpec}}{+ name: string\\+ type: ParamType\\+ neutral: ParamValue\\+ min, max: double\\+ unit: string}
+  %% Beziehungen
+  \draw[comp] (reg.east |- 0,-1.2) -- node[mult, above, pos=0.7]{0..*} (istep.west |- 0,-1.2);
+  \draw[assoc] (istep.east |- 0,-1.2) -- (desc.west |- 0,-1.2);
+  \coordinate (bus) at (0,-4.7);
+  \foreach \c in {ctl,pw,gm,rg} { \draw[line] (\c.north) -- (\c.north |- bus); }
+  \draw[line] (ctl.north |- bus) -- (rg.north |- bus);
+  \draw[inh] (istep.south |- bus) -- (istep.south);
+  \draw[dep] (ctl.south) -- (sctx.north -| ctl.south);
+  \draw[dep] (pw.south) -- (ppb.north -| pw.south);
+  \draw[dep] (gm.south) -- (wb.north -| gm.south);
+  \draw[dep] (rg.south) -- (ectx.north -| rg.south);
+  \draw[dep] (ppb.south) -- node[lbl, right]{\stereo{create}} (pp.north -| ppb.south);
+  \draw[dep] (wb.south) -- node[lbl, right]{\stereo{create}} (wp.north -| wb.south);
+  \draw[comp] (desc.east |- 0,-2.0) -- (16.4,-2.0) -- node[mult, left, pos=0.97]{0..*} (16.4,0 |- pspec.east) -- (pspec.east);
+\end{tikzpicture}}
+\end{center}
+
+\Subsection{Pipeline: Kompilieren und Ausführen (autoneg::pipeline)}
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \cls[anchor=north west, at={(0,0)}]{comp}{\textbf{PipelineCompiler}}{- registry: const StepRegistry\&}{+ compile(l: EditList, f: FilmType,\\\quad p: RenderProfile,\\\quad source: ImageSpec, scale,\\\quad o: CompileOptions):\\\quad CompiledPipeline}
+  \cls[anchor=north west, at={(5.6,0)}]{cp}{\stereo{immutable}\\\textbf{CompiledPipeline}}{+ stages: vector<unique\_ptr<Stage>{}>\\+ keys: vector<uint64>\\+ profile: RenderProfile\\+ warnings: vector<string>}{+ totalHalo(): int\\+ firstDiff(o: const\\\quad CompiledPipeline\&): size\_t}
+  \cltwo[anchor=north west, at={(11.2,0)}]{req}{\val{RenderRequest}}{+ frame: FrameId\\+ path: path\\+ film: FilmType\\+ list: shared\_ptr<const EditList>\\+ profile: RenderProfile\\+ stopAfter: optional<StepId>\\+ cancel: CancelToken}
+  \cls[anchor=north west, at={(5.6,-4.2)}]{stage}{\abs{Stage}}{}{+ kind(): StageKind\\+ key(), contentHash(): uint64\\+ halo(): int\\+ run(x: ExecContext\&, in):\\\quad expected<ImageBuffer>\\+ runRegion(..), requiredInput(..),\\\quad outputSize(..) \textit{(Kacheln)}}
+  \cls[anchor=north west, at={(0,-9.1)}]{pxp}{\textbf{PixelPass}}{- program: PixelProgram}{}
+  \cls[anchor=north west, at={(4.15,-9.1)}]{wpp}{\textbf{WarpPass}}{- plan: WarpPlan}{}
+  \cls[anchor=north west, at={(8.3,-9.1)}]{rgp}{\textbf{RegionPass}}{- step: const RegionStep*\\- params: ParamSet}{}
+  \cls[anchor=north west, at={(12.45,-9.1)}]{oup}{\textbf{OutputPass}}{- xf: shared\_ptr<const\\\quad IColorTransform>}{}
+  \cls[anchor=north west, at={(0,-11.3)}]{exe}{\textbf{PipelineExecutor}}{- compiler: PipelineCompiler\&\\- backend: IComputeBackend\&\\- cache: StageCache\&\\- sources: SourceProvider\&\\- tiles: TilePlanner}{+ execute(r: RenderRequest):\\\quad expected<ImageBuffer>\\+ run(cp, src, r, e: Execution,\\\quad scale): expected<ImageBuffer>\\+ info(f, path): expected<SourceInfo>\\- runWhole(cp, src, r)\\- runTiled(cp, src, r)}
+  \cls[anchor=north west, at={(5.6,-11.3)}]{sc}{\textbf{StageCache}}{- mtx: mutex\\- lru: LruMap<uint64, ImageBuffer>\\- budget: size\_t}{+ find(k: uint64):\\\quad optional<ImageBuffer>\\+ put(f: FrameId, k: uint64, img)\\+ evict(f: FrameId)}
+  \cls[anchor=north west, at={(11.2,-11.3)}]{sp}{\textbf{SourceProvider}}{- decoder: IRawDecoder\&\\- reader: IImageReader\&\\- inflight: map<Key,\\\quad shared\_future<ImageBuffer>{}>\\- mtx: mutex}{+ source(f, path, level):\\\quad expected<ImageBuffer>\\+ info(f, path): expected<SourceInfo>\\+ prefetch(f, path)\\+ release(f: FrameId)}
+  \cls[anchor=north west, at={(0,-17.4)}]{tp}{\textbf{TilePlanner}}{- tileSize: int = 1024}{+ plan(spec, halo): TileGrid}
+  \cltwo[anchor=north west, at={(4.3,-17.4)}]{prof}{\val{RenderProfile}}{+ mode: RenderMode\\+ target: Size\\+ roi: optional<Roi>\\+ output: OutputSpec\\+ useCache: bool\\+ priority: Priority}
+  \cltwo[anchor=north west, at={(8.5,-17.4)}]{rm}{\enm{RenderMode}}{Preview \textbar{} Detail\\Export \textbar{} Thumbnail\\Analysis}
+  \cltwo[anchor=north west, at={([yshift=-4mm]rm.south west)}]{os}{\val{OutputSpec}}{+ transform: shared\_ptr<\\\quad const IColorTransform>\\+ bits: int \textit{(0 = F32, 8, 16)}}
+  \cls[anchor=north west, at={(11.9,-17.4)}]{ct}{\textbf{CancelToken}\\\scriptsize\textit{(autoneg::image)}}{- flag: shared\_ptr<atomic<bool>{}>}{+ cancel()\\+ cancelled(): bool}
+  %% Beziehungen
+  \draw[dep] (comp.east |- 0,-1.3) -- node[lbl, above]{\stereo{create}} (cp.west |- 0,-1.3);
+  \draw[comp] (cp.south) -- node[mult, right, pos=0.7]{1..*} (stage.north -| cp.south);
+  \coordinate (bus) at (0,-8.7);
+  \foreach \c in {pxp,wpp,rgp,oup} { \draw[line] (\c.north) -- (\c.north |- bus); }
+  \draw[line] (pxp.north |- bus) -- (oup.north |- bus);
+  \draw[inh] (stage.south |- bus) -- (stage.south);
+  \draw[assoc] (exe.west) -- ++(-0.3,0) |- (comp.west);
+  \draw[assoc] (exe.east |- 0,-12.4) -- (sc.west |- 0,-12.4);
+  \draw[assoc] (sc.east |- 0,-12.4) -- (sp.west |- 0,-12.4);
+  \draw[assoc] (exe.south) -- (tp.north -| exe.south);
+  
+\end{tikzpicture}}
+\end{center}
+Bei Vorschau und Detail rechnet \code{runWhole} Durchlauf für Durchlauf über das ganze (Proxy-)Bild und legt nach jedem Cache-Punkt ein Zwischenbild in den \code{StageCache}; \code{firstDiff} bestimmt, ab welcher Stufe neu gerechnet werden muss. Beim Export und für die Detailansicht (nur über den Ausschnitt) rechnet \code{runTiled} jede Kachel durch alle Durchläufe; die Kacheln laufen derzeit nacheinander, die Kernels rechnen innerhalb der Kachel parallel (Ebene~2 in Abschnitt~\ref{sec:nebenl} ist noch nicht umgesetzt, K-M2-10). \code{run} führt einen bereits kompilierten Plan auf einer gegebenen Quelle aus (\code{Execution}: \code{Auto}, \code{Whole}, \code{Tiled}; für Analysen und Tests). \code{compile} überspringt Einträge mit ungültigen Parametern und meldet sie in \code{warnings}; Cache-Punkte trennen Gruppen nur bei \code{useCache} (K-M2-07). \code{selectBackend(preferred, fallback)} wählt das Rechen-Backend mit Rückfall auf die CPU (NF-ARC-05, K-M2-13). Im \code{RenderProfile} bedeutet \code{target} bei Vorschau und Miniatur die Größe des Proxys, beim Export das Verkleinern des Ergebnisses auf diese Box; verkleinert wird im Arbeitsfarbraum vor der Farbumrechnung (K-M8-05, K-M9-06). Die Vorschau fordert bei einem Zuschnitt ein entsprechend größeres Proxy an, damit der Ausschnitt die Bildfläche füllt (K-M10-17).
+
+\Subsection{Verarbeitungsschritte: punktweise (autoneg::steps)}
+Alle Schritte sind zustandslos und damit beliebig parallel nutzbar; ihre Parameter stehen ausschließlich im \code{ParamSet} des Eintrags. Die Attribute geben die Parameter mit Neutralwert an.
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \cls[anchor=north west, at={(5.6,0)}]{par}{\abs{PointwiseStep}}{}{\textit{siehe autoneg::pipeline}}
+  \def\ra{-2.3}\def\rb{-4.9}\def\rc{-7.9}
+  \cls[anchor=north west, at={(0,\ra)}]{s1}{\textbf{BwMixStep}}{+ weights: Vec3}{}
+  \cls[anchor=north west, at={(4.2,\ra)}]{s2}{\textbf{FilmBaseStep}}{+ base: Vec3 = (1, 1, 1)\\+ source: string\\+ area: NormRect}{}
+  \cls[anchor=north west, at={(8.4,\ra)}]{s3}{\textbf{DensityStep}}{\textit{intern, ohne Parameter}}{}
+  \cls[anchor=north west, at={(12.6,\ra)}]{s4}{\textbf{DensityRangeStep}}{+ dMin, dMax: Vec3\\+ clip: double = 0{,}1\,\%}{}
+  \cls[anchor=north west, at={(0,\rb)}]{s5}{\textbf{ExposureStep}}{+ ev: double = 0}{}
+  \cls[anchor=north west, at={(4.2,\rb)}]{s6}{\textbf{WhiteBalanceStep}}{+ temperature: double = 0\\+ tint: double = 0\\\quad\textit{(relativ, $-300$ bis 300)}}{+ \underline{fromNeutral(rgb)}}
+  \cls[anchor=north west, at={(8.4,\rb)}]{s7}{\textbf{ColorGradeStep}}{+ level: int = 0\\\quad\textit{(0 aus, 1--3)}}{}
+  \cls[anchor=north west, at={(12.6,\rb)}]{s8}{\textbf{GradationStep}}{+ grade: double = 2\\\quad\textit{($-1$ = 00, 0 bis 5)}\\+ splitSoft, splitHard:\\\quad double = 0\\+ compensate: bool = true\\- model: MultigradeModel}{}
+  \cls[anchor=north west, at={(0,\rc)}]{s9}{\textbf{ContrastStep}}{+ amount: double = 0\\+ pivot: double = 0{,}18}{}
+  \cls[anchor=north west, at={(4.2,\rc)}]{s10}{\textbf{ToneCurveStep}}{+ black = 0, white = 1\\+ master, r, g, b: Curve}{}
+  \cls[anchor=north west, at={(8.4,\rc)}]{s11}{\textbf{SaturationStep}}{+ saturation: double = 0\\+ vibrance: double = 0}{}
+  \cls[anchor=north west, at={(12.6,-11.0)}]{mg}{\textbf{MultigradeModel}}{- grades: array<GradeData, 12>}{+ curve(grade, compensate):\\\quad PaperCurve\\+ split(s: SplitGrade):\\\quad PaperCurve\\+ isoR(grade), factor(grade):\\\quad double}
+  \cltwo[anchor=north west, at={(8.4,-11.0)}]{gd}{\val{GradeData}}{+ grade: double\\+ isoR: int\\+ toe, shoulder: double\\+ filterFactor: double}
+  \cls[anchor=north west, at={(4.2,-11.0)}]{pc}{\val{PaperCurve}}{+ dMin, dMax, gamma\\+ toe, shoulder: double}{+ density(logE): double\\+ toLut(n = 4096): Lut1D}
+  \cltwo[anchor=north west, at={(0,-11.0)}]{lut}{\val{Lut1D}}{+ values: vector<float>\\+ inMin, inMax: float}
+  \cltwo[anchor=north west, at={(12.6,-15.2)}]{sg}{\val{SplitGrade}}{+ soft: double \textit{(Anteil 00)}\\+ hard: double \textit{(Anteil 5)}}
+  %% Vererbung über Sammelschienen
+  \foreach \row/\list in {\ra/{s1,s2,s3,s4},\rb/{s5,s6,s7,s8},\rc/{s9,s10,s11}} {
+    \foreach \c in \list { \draw[line] (\c.north) -- ++(0,0.3); }
+  }
+  \draw[line] (-0.35,\ra+0.3) -- (s4.north |- 0,\ra+0.3);
+  \draw[line] (-0.35,\rb+0.3) -- (s8.north |- 0,\rb+0.3);
+  \draw[line] (-0.35,\rc+0.3) -- (s11.north |- 0,\rc+0.3);
+  \draw[inh] (-0.35,\rc+0.3) -- (-0.35,-0.5) -- (par.west |- 0,-0.5);
+  %% Gradation
+  \draw[comp] (s8.south) -- (mg.north -| s8.south);
+  \draw[dep] (mg.east) -- ++(0.3,0) |- (sg.east);
+  \draw[comp] (mg.west |- gd.east) -- node[mult, above, pos=0.7]{12} (gd.east);
+  \draw[dep] (mg.south) -- (mg.south |- 0,-14.7) -- node[lbl, below]{\stereo{create}} (pc.south |- 0,-14.7) -- (pc.south);
+  \draw[dep] (pc.west |- lut.east) -- node[lbl, above]{\stereo{create}} (lut.east);
+\end{tikzpicture}}
+\end{center}
+
+\Subsection{Verarbeitungsschritte: Steuerung, Geometrie, Nachbarschaft (autoneg::steps)}
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \cls[anchor=north west, at={(0,0)}]{pctl}{\abs{ControlStep}}{}{}
+  \cls[anchor=north west, at={(8.4,0)}]{pgeo}{\abs{GeometricStep}}{}{}
+  \cls[anchor=north west, at={(3.2,0)}]{cv}{\textbf{ConvertStep}}{+ on: bool = false\\\textit{(neededToInvert)}}{}
+  \draw[inh] (cv.west |- pctl.east) -- (pctl.east);
+  \cls[anchor=north west, at={(0,-2.2)}]{fm}{\textbf{FilmModeStep}}{+ type: FilmType}{+ \underline{effective(l, roll)}: FilmType}
+  \cls[anchor=north west, at={(4.2,-2.2)}]{or}{\textbf{OrientationStep}}{+ quarterTurns: int = 0\\+ flipH, flipV: bool}{}
+  \cls[anchor=north west, at={(8.4,-2.2)}]{ro}{\textbf{RotationStep}}{+ angle: double = 0\\+ autoFill: bool = true}{}
+  \cls[anchor=north west, at={(12.6,-2.2)}]{cr}{\textbf{CropStep}}{+ rect: NormRect\\+ aspect: string\\+ inset: double = 0}{+ \underline{fitAspect(..)}\\+ \underline{applyInset(..)}}
+  \draw[inh] (fm.north) -- (pctl.south -| fm.north);
+  \foreach \c in {or,ro,cr} { \draw[line] (\c.north) -- (\c.north |- 0,-1.85); }
+  \draw[line] (or.north |- 0,-1.85) -- (cr.north |- 0,-1.85);
+  \draw[inh] (pgeo.south |- 0,-1.85) -- (pgeo.south);
+  %% Nachbarschaft
+  \cls[anchor=north west, at={(6.2,-5.0)}]{preg}{\abs{RegionStep}}{}{}
+  \cls[anchor=north west, at={(0,-7.2)}]{ff}{\textbf{FlatFieldStep}}{+ profile: string\\- maps: FlatFieldCache\&}{}
+  \cls[anchor=north west, at={(4.2,-7.2)}]{rt}{\textbf{RetouchStep}}{+ spots: SpotList}{}
+  \cls[anchor=north west, at={(8.4,-7.2)}]{sh}{\textbf{ShadowsHighlightsStep}}{+ shadows: double = 0\\+ highlights: double = 0\\+ radius: double = 30\,px}{}
+  \cls[anchor=north west, at={(12.6,-7.2)}]{dn}{\textbf{DenoiseStep}}{+ strength: double = 0}{}
+  \cls[anchor=north west, at={(0,-10.0)}]{sp}{\textbf{SharpenStep}}{+ amount: double = 0\\+ radius: double = 1\,px\\+ threshold: double = 0}{}
+  \cls[anchor=north west, at={(4.2,-10.0)}]{ffc}{\textbf{FlatFieldCache}}{- mtx: shared\_mutex\\- blanks: map<string, ImageBuffer>\\- gains: map<.., shared\_ptr<\\\quad const ImageBuffer>{}>}{+ add(id, blank: ImageBuffer)\\+ contains(id): bool\\+ gainMap(id, size, backend, c):\\\quad expected<shared\_ptr<\\\quad const ImageBuffer>{}>}
+  \foreach \c in {ff,rt,sh,dn} { \draw[line] (\c.north) -- (\c.north |- 0,-6.85); }
+  \draw[line] (-0.35,-6.85) -- (dn.north |- 0,-6.85);
+  \draw[line] (sp.north) -- (sp.north |- 0,-9.65) -- (-0.35,-9.65);
+  \draw[inh] (-0.35,-9.65) -- (-0.35,-5.5) -- (preg.west |- 0,-5.5);
+  \draw[aggr] (ff.east) -- ++(0.45,0) |- (ffc.west);
+\end{tikzpicture}}
+\end{center}
+
+\code{ConvertStep} (\code{autoneg.convert}, K-M10-14) ist eine Steuerstufe ohne eigene Rechnung; ihr Eintrag gibt die Umkehrung eines Negativs frei (\code{neededToInvert}). Die Schritte \code{bwmix} (bei S/W) und \code{densityrange} sind \code{alwaysActive} und erzeugen auch ohne Eintrag eine Stufe mit Standardparametern (K-M3-01). Die Leuchtflächen-Kalibrierungen liegen im \code{FlatFieldCache}, der bei \code{registerStandardSteps(registry, cache)} übergeben wird (K-M3-12). Eine registrierte Ausgabestufe \code{autoneg.output} gibt es nicht (K-M3-11).
+
+\Subsection{Analyse (autoneg::analysis)}
+Die Analysen sind zustandslose Funktionsobjekte. Sie laufen als Jobs mit Stapel-Priorität (K-M10-14) und liefern Wertetypen, die die Anwendung als Einträge mit Herkunft \enquote{automatisch} übernimmt. Jede Automatik trägt nur ihren eigenen Schritt ein (K-M10-13): Auto-Bildfeld setzt Zuschnitt und Feindrehung (ohne Auffüllen, \code{autoFill = false}, K-M10-16), Auto-Basis die Filmbasis mit Messbereich, die Tonwertgrenzen kommen automatisch (0,1\,\% bzw.\ 99,9\,\% der Dichte im Bildfeld je Kanal, K-M10-10) oder aus einer gespeicherten Filmvorgabe (\code{PresetKind::Base}). Die Autokonvertierung führt alle Teile und \code{autoneg.convert} aus (\code{AnalysisService::Part}).
+
+\code{FrameHint} gibt der Erkennung ein bevorzugtes Format (Seitenverhältnis, Breite quer zum Film, z.\,B.\ 24$\times$36, 6$\times$6), die Lage und die größte gesuchte Schräglage (Standard 10\textdegree) vor; weicht das Gefundene stark ab, wird mit dem Format neu eingepasst (K-M10-14, K-M10-16). Für Kleinbild dient die Perforation als Rückfall (Bild 24$\times$36\,mm, innere Lochkanten 25,4\,mm auseinander, Bildhöhe höchstens 1,05$\times$24\,mm; K-M10-10, K-M10-16). \code{FrameDetection::quality} und \code{notes} bewerten das Ergebnis für die Anzeige (Kontrast der Rahmenlinien, Format, Perforation, Scanrand, Schräglage, Größe, Lage). \code{BaseMeter} verwirft Ausreißer je Kanal und nach Farbton (R/G, B/G) in bis zu vier Durchgängen; \code{BaseMeasurement::rejected} ist der verworfene Anteil, über 50\,\% erscheint der Hinweis \enquote{Filmrand ungleichmäßig} (K-M10-17). Die manuelle Messung im Rechteck schließt Perforation und Leuchtfläche aus (Pixel ab 75\,\% des Lichtpegels, K-M10-15). \code{RegionMap} hält die Klassen als Bytefeld und die Schräglage (K-M5-02); \code{HistogramCalculator} rechnet ganzzahlig in der Analyse selbst (K-M5-07).
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \cls[anchor=north west, at={(0,0)}]{fd}{\textbf{FrameDetector}}{- vision: IVision\&}{+ detect(img, film, h: FrameHint):\\\quad expected<FrameDetection>\\+ detectAll(img, film, h):\\\quad expected<vector<FrameDetection>{}>}
+  \cls[anchor=north west, at={([yshift=-6mm]fd.south west)}]{sk}{\textbf{SkewEstimator}}{- vision: IVision\&}{+ estimate(img, maxDeg):\\\quad expected<double>}
+  \cls[anchor=north west, at={([yshift=-6mm]sk.south west)}]{bm}{\textbf{BaseMeter}}{}{+ measure(img, m: RegionMap):\\\quad expected<BaseMeasurement>\\+ measureRect(img, r: NormRect):\\\quad expected<BaseMeasurement>}
+  \cls[anchor=north west, at={([yshift=-6mm]bm.south west)}]{be}{\textbf{BaseEstimator}}{}{+ estimate(img): BaseMeasurement}
+  \cltwo[anchor=north west, at={(5.8,0)}]{fdr}{\val{FrameDetection}}{+ frame: NormRect\\+ angleDeg: double\\+ regions: RegionMap\\+ confidence: double\\+ quality: double\\+ notes: vector<string>}
+  \cltwo[anchor=north west, at={([yshift=-6mm]be.south west)}]{fh}{\val{FrameHint}}{+ aspect: double\\+ acrossMm: double\\+ orientation: Any \textbar{}\\\quad Landscape \textbar{} Portrait\\+ maxSkewDeg: double = 10}
+  \cls[anchor=north west, at={([yshift=-9mm]fdr.south west)}]{rm}{\textbf{RegionMap}}{- labels: vector<uint8>\\- skew: double}{+ classOf(p: NormPoint):\\\quad RegionClass\\+ at(x, y), shares()\\+ rebate(): vector<NormRect>}
+  \cltwo[anchor=north west, at={([yshift=-6mm]rm.south west)}]{bmr}{\val{BaseMeasurement}}{+ transmission: Vec3\\+ spread: Vec3\\+ samples: int\\+ rejected: double\\+ method: BaseMethod}
+  \cltwo[anchor=north west, at={([yshift=-6mm]bmr.south west)}]{bmeth}{\enm{BaseMethod}}{Rebate \textbar{} Manual \textbar{} Roll\\Preset \textbar{} Statistical}
+  \cltwo[anchor=north west, at={([yshift=-6mm]bmeth.south west)}]{rc}{\enm{RegionClass}}{Background \textbar{} Holder\\Rebate \textbar{} Image}
+  \cls[anchor=north west, at={(11.4,0)}]{al}{\textbf{AutoLevels}}{}{+ compute(density, clip):\\\quad DensityRange}
+  \cltwo[anchor=north west, at={([yshift=-9mm]al.south west)}]{dr}{\val{DensityRange}}{+ dMin, dMax: Vec3}
+  \cls[anchor=north west, at={([yshift=-6mm]dr.south west)}]{an}{\textbf{AutoNeutral}}{}{+ compute(img): Vec3}
+  \cls[anchor=north west, at={([yshift=-6mm]an.south west)}]{hc}{\textbf{HistogramCalculator}}{}{+ compute(img, bins = 256):\\\quad Histogram \textit{(feste Blöcke)}}
+  \cltwo[anchor=north west, at={([yshift=-9mm]hc.south west)}]{hg}{\val{Histogram}}{+ bins: array<vector<uint32>, 4>\\+ clipLow, clipHigh: Vec3}
+  \draw[dep] (fd.east |- fdr.west) -- node[lbl, above]{\stereo{create}} (fdr.west);
+  \draw[dep] (fd.west) -- ++(-0.3,0) |- (fh.west);
+  \draw[comp] (fdr.south) -- (rm.north -| fdr.south);
+  \draw[dep] ([yshift=2mm]bm.east) -- ++(0.3,0) |- (rm.west);
+  \draw[dep] ([yshift=-2mm]bm.east) -- ++(0.6,0) |- node[lbl, above, pos=0.8]{\stereo{create}} (bmr.west);
+  \draw[assoc] (rm.east) -- (11.0,0 |- rm.east) |- (rc.east);
+  \draw[dep] (al.south) -- node[lbl, right]{\stereo{create}} (dr.north -| al.south);
+  \draw[dep] (hc.south) -- node[lbl, right]{\stereo{create}} (hg.north -| hc.south);
+\end{tikzpicture}}
+\end{center}
+
+\Subsection{Kontaktabzug (autoneg::layout)}
+Das Layout ist reine Geometrie in Millimetern ohne Bild- oder Druckbibliothek; Bilder und Druck ergänzt der \code{ContactSheetService} über \code{IDocumentRenderer}.
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \cls[anchor=north west, at={(0,0)}]{lay}{\textbf{ContactSheetLayouter}}{}{+ layout(s: ContactSheetSpec,\\\quad fs: span<const SheetFrame>,\\\quad fmt: const FilmFormat\&):\\\quad vector<PageLayout>}
+  \cltwo[anchor=north west, at={(5.8,0)}]{spec}{\val{ContactSheetSpec}}{+ paper: PaperSize\\+ landscape: bool\\+ marginsMm: Margins\\+ bindingMm: double = 25\\+ punchMarks: bool\\+ framesPerStrip: int\\+ showRebate: bool = true\\+ content: SheetContent\\+ background: SheetBackground\\+ scale: SheetScale\\+ dpi: int = 300\\+ header: SheetHeader}
+  \cltwo[anchor=north west, at={(11.4,0)}]{hd}{\val{SheetHeader}}{+ rollNo: string\\+ film: FilmInfo\\+ notes: string}
+  \cls[anchor=north west, at={([yshift=-7mm]lay.south west)}]{ff}{\val{FilmFormat}}{+ name: string\\+ frameMm: SizeMm\\+ pitchMm: double\\+ filmWidthMm: double\\+ perStrip: int}{+ catalog(): span<const\\\quad FilmFormat> \textit{(statisch)}\\+ find(name): const FilmFormat*}
+  \cltwo[anchor=north west, at={([yshift=-4mm]hd.south west)}]{e1}{\enm{SheetContent}}{AsEdited \textbar{} Uniform}
+  \cltwo[anchor=north west, at={([yshift=-4mm]e1.south west)}]{e2}{\enm{SheetBackground}}{Black \textbar{} White}
+  \cltwo[anchor=north west, at={([yshift=-4mm]e2.south west)}]{e3}{\enm{SheetScale}}{Fit \textbar{} OneToOne}
+  \cltwo[anchor=north west, at={([yshift=-4mm]e3.south west)}]{e4}{\enm{PaperSize}}{A4 \textbar{} A3 \textbar{} Letter}
+  \cltwo[anchor=north west, at={([yshift=-7mm]ff.south west)}]{sf}{\val{SheetFrame}}{+ id: FrameId\\+ number: int\\+ aspect: double}
+  \cltwo[anchor=north west, at={([yshift=-7mm]sf.south west)}]{pl}{\val{PageLayout}}{+ sizeMm: SizeMm\\+ elements: vector<LayoutElement>\\+ background: SheetBackground\\+ pageNo, pageCount: int\\+ scale: double\\+ hint: optional<string>}
+  \cltwo[anchor=north west, at={([yshift=-8mm]spec.south west)}]{le}{\stereo{variant}\\\textbf{LayoutElement}}{ImageSlot \textbar{} TextBox \textbar{} PunchMark}
+  \cltwo[anchor=north west, at={([yshift=-6mm]e4.south west)}]{is}{\val{ImageSlot}}{+ frame: FrameId\\+ rectMm: RectMm\\+ rotated, withRebate: bool}
+  \cltwo[anchor=north west, at={([yshift=-4mm]is.south west)}]{tb}{\val{TextBox}}{+ text: string\\+ rectMm: RectMm\\+ pt: double\\+ align: TextAlign}
+  \cltwo[anchor=north west, at={([yshift=-4mm]tb.south west)}]{pm}{\val{PunchMark}}{+ centerMm: PointMm}
+  \draw[dep] (lay.east |- 0,-0.8) -- (spec.west |- 0,-0.8);
+  \draw[comp] (spec.east |- 0,-0.8) -- (hd.west |- 0,-0.8);
+  \draw[dep] (lay.south) -- (ff.north -| lay.south);
+  \draw[dep] (ff.south) -- (sf.north -| ff.south);
+  \draw[dep] (sf.south) -- node[lbl, right]{\stereo{create}} (pl.north -| sf.south);
+  \draw[comp] (pl.east) -- ++(0.5,0) |- node[mult, above, pos=0.85]{0..*} (le.west);
+  \draw[line] (le.east) -- ++(0.4,0) coordinate (lx);
+  \draw[assoc] (lx) |- (is.west);
+  \draw[assoc] (lx) |- (tb.west);
+  \draw[assoc] (lx) |- (pm.west);
+\end{tikzpicture}}
+\end{center}
+
+\Subsection{Ports und Adapter: Bilddateien und Farbe}
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \cls[anchor=north west, at={(0,0)}]{i1}{\ifc{IRawDecoder}}{}{+ probe(p: path): expected<SourceInfo>\\+ decode(p: path, o: DecodeOptions):\\\quad expected<ImageBuffer>\\+ preview(p: path): expected<ImageBuffer>}
+  \cls[anchor=north west, at={(i1.north -| 6.9,0)}]{a1}{\textbf{LibRawDecoder}}{- pool: ObjectPool<LibRaw>\\\quad\textit{(eine Instanz je Thread)}}{}
+  \cls[anchor=north west, at={([yshift=-6mm]i1.south west)}]{i2}{\ifc{IImageReader}}{}{+ probe(p: path): expected<SourceInfo>\\+ read(p: path): expected<ImageBuffer>\\+ profile(p: path): expected<IccProfile>}
+  \cls[anchor=north west, at={(i2.north -| 6.9,0)}]{a2}{\textbf{OiioImageReader}}{}{}
+  \cls[anchor=north west, at={([yshift=-6mm]i2.south west)}]{i3}{\ifc{IImageWriter}}{}{+ formats(): span<const FileFormat>\\+ write(p: path, img, o: WriteOptions):\\\quad expected<void>\\+ encode(img, o: WriteOptions):\\\quad expected<Bytes>}
+  \cls[anchor=north west, at={(i3.north -| 6.9,0)}]{a3}{\textbf{OiioImageWriter}}{}{- writeTemp(..), commit(..)\\\quad\textit{(temporär, dann umbenennen)}}
+  \cls[anchor=north west, at={([yshift=-6mm]i3.south west)}]{i4}{\ifc{IColorEngine}}{}{+ profile(id: ProfileId):\\\quad expected<IccProfile>\\+ display(screen: int): expected<IccProfile>\\+ transform(src, dst: IccProfile, i: Intent):\\\quad expected<shared\_ptr<const\\\quad IColorTransform>{}>}
+  \cls[anchor=north west, at={(i4.north -| 6.9,0)}]{a4}{\textbf{LcmsColorEngine}}{- ctx: cmsContext}{}
+  \cls[anchor=north west, at={([yshift=-6mm]i4.south west)}]{i5}{\ifc{IColorTransform}\\\scriptsize\textit{(threadsicher nach Erzeugung)}}{}{+ apply(in: ImageBuffer):\\\quad expected<ImageBuffer>\\+ lut3d(n: int): Lut3D\\+ matrixShaper():\\\quad optional<MatrixShaper>}
+  \cls[anchor=north west, at={(i5.north -| 6.9,0)}]{a5}{\textbf{LcmsTransform}}{- h: cmsHTRANSFORM}{}
+  \foreach \n in {1,...,5} { \draw[real] (a\n.west) -- (a\n.west -| i\n.east); }
+  \cltwo[anchor=north west, at={(11.8,0)}]{v1}{\val{DecodeOptions}}{+ half: bool\\+ demosaic: Demosaic\\+ linear: bool = true}
+  \cltwo[anchor=north west, at={([yshift=-5mm]v1.south west)}]{v2}{\val{WriteOptions}}{+ format: FileFormat\\+ bitDepth: int\\+ quality: int\\+ compression: Compression\\+ icc: IccProfile\\+ meta: Metadata}
+  \cltwo[anchor=north west, at={([yshift=-5mm]v2.south west)}]{v3}{\enm{FileFormat}}{Tiff \textbar{} Jpeg \textbar{} Png\\JpegXl \textbar{} LinearDng\\\textit{(LinearDng nicht angeboten, L-04)}}
+  \cltwo[anchor=north west, at={([yshift=-5mm]v3.south west)}]{v4}{\val{IccProfile}}{+ bytes: vector<uint8>\\+ name: string}
+  \cltwo[anchor=north west, at={([yshift=-5mm]v4.south west)}]{v5}{\val{Metadata}}{+ exif: map<string, string>\\+ xmp: string}
+  \cltwo[anchor=north west, at={([yshift=-5mm]v5.south west)}]{v6}{\val{MatrixShaper}}{+ outChannels: int\\+ matrix: array<float, 9>\\+ t, p, k1, k0, s: float\\+ encode(lin): float}
+\end{tikzpicture}}
+\end{center}
+\code{LibRawDecoder} gibt das Bild direkt in Rec.~2020 linear aus, mit dem Weißabgleich der Aufnahme vor der Farbmatrix, ohne Helligkeitsautomatik und mit angewandter Kameradrehung; abgeschnittene Dateien erkennt er über den Vergleich von Datenbereich und Dateigröße (K-M4-06). Eingebettete Vorschauen nutzt \code{preview} nur als Bitmap, sonst wird in halber Auflösung ohne Demosaicing dekodiert (K-M4-03). LibRaw dekodiert mit OpenMP (D-17). \code{OiioImageWriter} schreibt in eine temporäre Datei im Zielordner und benennt sie dann um, übernimmt U8/U16 ohne Umwandlung (K-M10-03) und schreibt \code{Metadata::exif} als Attribute; XMP wird noch nicht geschrieben (K-M4-04, K-M4-08). \code{LcmsColorEngine::display} liefert \code{Unsupported}, bis das Systemprofil ermittelt wird; Aufrufer fallen auf sRGB zurück (K-M4-05). \code{matrixShaper()} liefert die geschlossene Form nur, wenn beide Profile Matrix-Kurven-Profile sind, nicht bei absolut farbmetrischem Intent und nur, wenn sie Little CMS auf einer Stichprobe auf $10^{-5}$ trifft (D-18).
+
+\Subsection{Ports und Adapter: Rechnen und Bildanalyse}
+Das Rechen-Backend ist die Stelle, an der die Datenparallelität (Ebene~1) umgesetzt wird. Jeder Kernel teilt sein Bild in Zeilenblöcke (64 Zeilen) bzw.\ Kacheln fester Größe und rechnet sie mit oneTBB in der Arena des Aufrufers; je Kern nutzt er SIMD über Google Highway mit Auswahl des Befehlssatzes zur Laufzeit (AE-17). Jede Rechenmethode erhält einen \code{KernelContext} mit dem \code{CancelToken} und meldet einen Abbruch als Fehler \code{Cancelled} (K-M1-10). Das Backend hält keine Referenz auf den \code{JobScheduler} (A-02, K-M2-14). Jeder optimierte Kernel wird gegen eine skalare Referenz in \code{tests/reference} geprüft.
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \cls[anchor=north west, at={(0,0)}]{icb}{\ifc{IComputeBackend}}{}{\textit{alle Rechenmethoden: erster Parameter}\\\textit{c: KernelContext, Ergebnis expected<..>}\\+ id(): string\\+ available(): bool\\+ concurrency(): int\\+ upload(img), download(img): ImageBuffer\\+ runPixel(p: PixelProgram, in): ImageBuffer\\+ warp(in, w: WarpPlan): ImageBuffer\\+ resample(in, s: Size): ImageBuffer\\+ multiply(in, gain: ImageBuffer): ImageBuffer\\+ gaussian(in, sigma: float): ImageBuffer\\+ localTone(in, s, h, r: float): ImageBuffer\\+ unsharp(in, a, r, t: float): ImageBuffer\\+ denoise(in, strength: float): ImageBuffer\\+ inpaint(in, spots: SpotList): ImageBuffer\\+ histogram(in, bins: int): Histogram\\+ colorTransform(in, xf: IColorTransform):\\\quad ImageBuffer\\+ quantize(in, bits: int): ImageBuffer}
+  \cls[anchor=north west, at={(8.0,0)}]{cpu}{\textbf{CpuBackend}}{- impl: unique\_ptr<Impl>\\\quad\textit{(Highway-Kernels, oneTBB)}\\+ blockRows: int = 64}{+ CpuBackend(o: Options \{threads\})\\+ \underline{targets()}: vector<SimdTarget>\\+ \underline{activeTarget()}: SimdTarget\\+ \underline{forceTargetForTest(t)}}
+  \cls[anchor=north west, dashed, at={([yshift=-8mm]cpu.south west)}]{vk}{\stereo{Version 1.1}\\\textbf{VulkanBackend}}{- device: VkDevice\\- queue: VkQueue\\- pipelines: map<OpKey, VkPipeline>}{\textit{Puffer: VulkanStorage}\\\textit{(realisiert DeviceStorage)}}
+  \cls[anchor=north west, at={([yshift=-8mm]icb.south west)}]{iv}{\ifc{IVision}}{}{+ edges(img, sigma): ImageBuffer\\+ contours(mask): vector<Polygon>\\+ lines(edges): vector<Line>\\+ morphology(mask, op, r): ImageBuffer}
+  \cls[anchor=north west, at={(iv.north -| 8.0,0)}]{ocv}{\textbf{OpenCvVision}}{}{- toMat(v: ImageView): cv::Mat}
+  \cls[anchor=north west, at={([yshift=-8mm]iv.south west)}]{ite}{\ifc{ITaskExecutor}}{}{+ enqueue(p: Priority, task)\\+ run(p: Priority, task)\\+ concurrency(): int\\+ setConcurrency(workers: int)\\+ shutdown()}
+  \cls[anchor=north west, at={(ite.north -| 8.0,0)}]{tte}{\textbf{TbbTaskExecutor}}{- arenas: task\_arena $\times$ 3\\\quad\textit{(hoch, normal, niedrig)}\\- limit: global\_control}{+ \underline{physicalMemoryBytes()}\\\quad\textit{(freie Funktion im Adapter)}}
+  \draw[real] (cpu.west) -- (cpu.west -| icb.east);
+  \draw[real] (vk.west) -- ++(-0.5,0) |- ([yshift=-4mm]cpu.west -| icb.east);
+  \draw[real] (ocv.west) -- (ocv.west -| iv.east);
+  \draw[real] (tte.west) -- (tte.west -| ite.east);
+\end{tikzpicture}}
+\end{center}
+
+\Subsection{Ports und Adapter: Datenhaltung und Dienste}
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \cls[anchor=north west, at={(0,0)}]{p1}{\ifc{IRollRepository}}{}{+ load(folder: path):\\\quad expected<optional<Roll>{}>\\+ save(r: const Roll\&): expected<void>\\+ lock(folder): expected<bool>\\+ unlock(folder)}
+  \cls[anchor=north west, at={([yshift=-2.5mm]p1.south west)}]{p2}{\ifc{IEditRepository}}{}{+ load(f: const Frame\&):\\\quad expected<optional<SidecarData>{}>\\+ save(f: const Frame\&, d: SidecarData):\\\quad expected<void>\\+ orphans(folder): vector<SidecarRef>\\+ relink(o: SidecarRef, f: const\\\quad Frame\&): expected<void>}
+  \cls[anchor=north west, at={(p1.north -| 7.2,0)}]{jss}{\textbf{JsonSidecarStore}}{- fallbackDir: path\\- writer: AtomicFileWriter\&\\- migrator: SchemaMigrator\&}{+ sidecarPath(f: const Frame\&): path\\+ writable(folder: path): bool}
+  \foreach \n in {1,2} { \draw[real] ([yshift=-3mm]jss.west) -- ++(-0.4,0) |- (p\n.east); }
+  \cls[anchor=north west, at={([yshift=-4mm]p2.south west)}]{p3}{\ifc{IPresetRepository}}{}{+ list(k: PresetKind): vector<PresetInfo>\\+ load(id: PresetId):\\\quad expected<JsonValue>\\+ save(k, name, j: JsonValue):\\\quad expected<void>\\+ remove(id): expected<void>}
+  \cls[anchor=north west, at={([yshift=-2.5mm]p3.south west)}]{p4}{\ifc{ISettingsStore}}{}{+ get(key: string):\\\quad optional<JsonValue>\\+ set(key: string, v: JsonValue)}
+  \cls[anchor=north west, at={(p3.north -| 7.2,0)}]{jcs}{\textbf{JsonConfigStore}}{- root: path\\- settings: JsonValue\\- writer: AtomicFileWriter\&}{}
+  \foreach \n in {3,4} { \draw[real] ([yshift=-3mm]jcs.west) -- ++(-0.4,0) |- (p\n.east); }
+  \cls[anchor=north west, at={(12.5,0)}]{afw}{\textbf{AtomicFileWriter}}{}{+ write(p: path, b: span<const\\\quad byte>): expected<void>\\\textit{temporär, fsync, ersetzen}}
+  \cls[anchor=north west, at={([yshift=-5mm]afw.south west)}]{mig}{\textbf{SchemaMigrator}}{- steps: vector<Migration>}{+ migrate(j: JsonValue):\\\quad expected<JsonValue>}
+  \cltwo[anchor=north west, at={([yshift=-5mm]mig.south west)}]{sd}{\val{SidecarData}}{+ source: SourceStamp\\+ frameNo: int\\+ rating: Rating\\+ stars: int\\+ edits: EditList\\+ extra: JsonValue \textit{(Unbekanntes)}}
+  \cltwo[anchor=north west, at={([yshift=-5mm]sd.south west)}]{ss}{\val{SourceStamp}}{+ file: string\\+ size: uint64\\+ mtime: int64\\+ hash: FrameId}
+  \draw[assoc] (jss.east |- 0,-0.7) -- (afw.west |- 0,-0.7);
+  \draw[assoc] (jss.east |- 0,-1.6) -- (12.2,-1.6) |- (mig.west);
+  \draw[assoc] (jcs.east) -- (12.2,0 |- jcs.east) |- ([yshift=-2mm]afw.south west);
+  \draw[comp] (sd.south) -- (ss.north -| sd.south);
+  \cls[anchor=north west, at={([yshift=-5mm]p4.south west)}]{p5}{\ifc{ICacheStore}}{}{+ thumbnail(h: FrameId, size: int,\\\quad editHash: uint64): optional<Bytes>\\+ put(h, size, editHash, jpeg: Bytes)}
+  \cls[anchor=north west, at={(p5.north -| 7.2,0)}]{a5}{\textbf{FileThumbnailCache}}{- dir: path\\- limit: size\_t \textit{(Standard 2 GB)}\\- mtx: mutex}{- evictLru()}
+  \cls[anchor=north west, at={([yshift=-2.5mm]p5.south west)}]{p6}{\ifc{IDocumentRenderer}}{}{+ writePdf(pages: span<const RenderedPage>,\\\quad p: path): expected<void>\\+ print(pages, s: PrintSettings):\\\quad expected<void>}
+  \cls[anchor=north west, at={(p6.north -| 7.2,0)}]{a6}{\textbf{QtDocumentRenderer}}{}{- paint(QPainter\&, page)\\\quad\textit{(QPdfWriter, QPrinter,}\\\quad\textit{ICC als Output Intent)}}
+  \cls[anchor=north west, at={([yshift=-2.5mm]p6.south west)}]{p7}{\ifc{IContentHasher}}{}{+ hashFile(p: path): expected<FrameId>}
+  \cls[anchor=north west, at={(p7.north -| 7.2,0)}]{a7}{\textbf{XxHasher}}{}{\textit{XXH3-128, Datei in 8-MB-Blöcken}}
+  \cls[anchor=north west, at={([yshift=-2.5mm]p7.south west)}]{p8}{\ifc{ILogger}}{}{+ log(l: LogLevel, msg: string\_view)}
+  \cls[anchor=north west, at={(p8.north -| 7.2,0)}]{a8}{\textbf{SpdLogger}}{- sink: eigene Senke mit Rotation\\\quad\textit{(spdlog base\_sink, 5 MB, 3 Dateien)}}{}
+  \foreach \n in {5,6,7,8} { \draw[real] (a\n.west) -- (a\n.west -| p\n.east); }
+\end{tikzpicture}}
+\end{center}
+
+Ergänzungen: \code{JsonSidecarStore} erhält den \code{StepCatalog} (K-M6-01). \code{AtomicFileWriter} nutzt unter Windows \code{CreateFileW}, \code{FlushFileBuffers} und \code{ReplaceFileW} (\code{MoveFileExW}, wenn das Ziel fehlt) und versucht bei Freigabeverletzung bis etwa 2\,s erneut; unter Linux \code{open}, \code{fsync}, \code{rename} und \code{fsync} des Ordners (K-M6-04, K-M9-07). \code{RenderedPage} enthält Layout, Bilder je \code{FrameId}, Ausgabeprofil und Auflösung; \code{PrintSettings} Druckdialog und Kopienzahl; \code{print} liefert \code{Cancelled}, wenn der Druckdialog abgebrochen wird (K-M7-04). \code{QtGuiSession} im Druck-Adapter erzeugt bei Bedarf eine \code{QGuiApplication} für Tests ohne Oberfläche (K-M7-05). Das Protokoll \code{autoneg.log} liegt im Cache-Verzeichnis (K-M9-04). Weitere Ports: \code{IInferenceRuntime}/\code{IInferenceModel} mit \code{ModelInfo} und \code{IFilmProfileSource} mit \code{FilmProfileInfo} (K-M1-12), jeweils nur mit Platzhalter.
+
+\Subsection{Anwendung: Befehle und Verlauf (autoneg::application)}
+Alle Änderungen an Bildern laufen über Befehle; die Befehlsschicht bleibt, auch wenn es kein Kommandozeilenprogramm gibt (NF-ARC-10, K-M10-18). Ein Befehl ist eine reine Funktion von alter auf neue Bearbeitungsliste; der \code{CommandBus} wendet ihn auf ein oder mehrere Bilder an, legt je Bild eine Revision an und fasst alle zu einer Rückgängig-Gruppe zusammen (LF-BAT-06). Befehle ohne Wirkung erzeugen keine Revision, ein Befehl ganz ohne Wirkung keine Rückgängig-Gruppe (K-M6-09).
+
+Abweichend von einem einzigen globalen Verlauf (LF-BAT-06) wirkt Rückgängig/Wiederholen je nach Ansicht unterschiedlich (K-M10-13): In der Bildansicht \enquote{Entwickeln} nur auf das aktive Bild (\code{undoFrame}, \code{redoFrame}, über dessen \code{EditHistory}), auf dem Leuchttisch nur auf dort ausgeführte Aktionen auf mehrere Bilder (\code{undoBatch}, \code{redoBatch}, eigener \code{UndoStack}; \code{execute(\dots, batch = true)}). Bilder, die danach einzeln geändert wurden, bleiben dabei unverändert. Der \code{CommandBus} nimmt Bilder mit \code{open(Frame, SidecarData)} auf und gibt sie mit \code{close} frei; er kennt so Kennzeichen und Unbekanntes der Begleitdatei und übergibt jeden neuen Stand vollständig an die \code{PersistenceQueue}. Bewertung und Sterne (\code{setRating}, \code{setStars}) stehen in der Begleitdatei, gehören aber nicht zum Rückgängig-Verlauf (K-M8-04, K-M10-12).
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \cls[anchor=north west, at={(11.0,0)}]{icmd}{\ifc{ICommand}}{}{+ label(): string\\+ apply(l: EditList, c: const\\\quad CommandContext\&): EditList}
+  \cltwo[anchor=north west, at={(5.0,0)}]{cctx}{\val{CommandContext}}{+ frame: FrameId\\+ roll: const Roll\&\\+ registry: const StepRegistry\&}
+  \def\ra{-3.5}\def\rb{-5.7}
+  \cls[anchor=north west, at={(0,\ra)}]{c1}{\textbf{SetEntryCommand}}{- entry: EditEntry}{}
+  \cls[anchor=north west, at={(4.2,\ra)}]{c2}{\textbf{RemoveEntryCommand}}{- step: StepId}{}
+  \cls[anchor=north west, at={(8.4,\ra)}]{c3}{\textbf{ToggleEntryCommand}}{- step: StepId\\- on: bool}{}
+  \cls[anchor=north west, at={(12.6,\ra)}]{c4}{\textbf{PasteCommand}}{- source: EditList\\- sourceFrame:\\\quad optional<FrameId>\\- selection: set<StepId>\\- mode: PasteMode}{+ redetect(): set<StepId>}
+  \cls[anchor=north west, at={(8.4,\rb)}]{c5}{\textbf{ApplyPresetCommand}}{- name: string\\- preset: EditList}{}
+  \cls[anchor=north west, at={(0,\rb)}]{c6}{\textbf{SetRollDefaultsCommand}}{- defaults: EditList\\- locked: set<StepId>}{}
+  \cls[anchor=north west, at={(4.2,\rb)}]{c7}{\textbf{SetAutomaticEntriesCommand}}{- entries: vector<EditEntry>}{}
+  \foreach \c in {c1,c2,c3,c4} { \draw[line] (\c.north) -- ++(0,0.3); }
+  \draw[line] (c1.north |- 0,\ra+0.3) -- (16.5,\ra+0.3);
+  \draw[line] (c5.east) -- (16.5,0 |- c5.east);
+  \foreach \c in {c6,c7} { \draw[line] (\c.south) -- (\c.south |- 0,-7.75); }
+  \draw[line] (c6.south |- 0,-7.75) -- (16.5,-7.75) -- (16.5,0 |- c5.east);
+  \draw[real] (16.5,0 |- c5.east) -- (16.5,-1.0) -- (icmd.east |- 0,-1.0);
+  \draw[dep] (icmd.west |- 0,-0.9) -- (cctx.east |- 0,-0.9);
+  %% Bus und Verlauf
+  \cls[anchor=north west, at={(0,-8.2)}]{bus}{\textbf{CommandBus}\\\scriptsize\textit{(UI-Thread)}}{- open: map<FrameId, Open>\\\quad\textit{(Frame, SidecarData, EditHistory)}\\- undo: UndoStack\\- batch: UndoStack \textit{(Leuchttisch)}\\- queue: PersistenceQueue\&\\- observers: vector<ISessionObserver*>}{+ open(f: Frame, d: SidecarData)\\+ close(f: FrameId)\\+ execute(c: const ICommand\&,\\\quad t: span<const FrameId>,\\\quad roll, batch: bool): UndoGroupId\\+ undo(), redo(): bool\\+ undoFrame(f), redoFrame(f): bool\\+ undoBatch(), redoBatch(): bool\\+ setRating(f, r), setStars(f, n): bool\\+ isOpen(f): bool\\+ history(f): const EditHistory\&\\+ subscribe(o: ISessionObserver*)}
+  \cls[anchor=north west, at={(6.0,-8.2)}]{us}{\textbf{UndoStack}}{- groups: vector<UndoGroup>\\- pos: size\_t}{+ push(g: UndoGroup)\\+ undo(): optional<UndoGroup>\\+ redo(): optional<UndoGroup>\\+ canUndo(), canRedo(): bool}
+  \cltwo[anchor=north west, at={(11.6,-8.2)}]{ug}{\val{UndoGroup}}{+ id: UndoGroupId\\+ label: string\\+ changes: vector<pair<\\\quad FrameId, int64>{}>}
+  \cltwo[anchor=north west, at={([yshift=-6mm]bus.south west)}]{ses}{\textbf{Session}\\\scriptsize\textit{(UI-Thread)}}{+ roll: shared\_ptr<const Roll>\\+ current: FrameId\\+ selection: vector<FrameId>}
+  \cls[anchor=north west, at={(ses.north -| 6.0,0)}]{clip}{\textbf{EditClipboard}}{- source: optional<EditList>\\- from: optional<FrameId>}{+ copy(l: EditList, from)\\+ source(): EditList\\+ defaultSelection(): set<StepId>\\+ paste(sel: set<StepId>,\\\quad m: PasteMode): PasteCommand}
+  \cls[anchor=north west, at={(ses.north -| 11.6,0)}]{sync}{\textbf{SyncController}}{- enabled: bool}{+ targets(s: const Session\&):\\\quad vector<FrameId>}
+  \cltwo[anchor=north west, at={([yshift=-5mm]clip.south west)}]{pm}{\enm{PasteMode}}{Values \textbar{} Redetect}
+  \draw[comp] (bus.east |- 0,-9.2) -- (us.west |- 0,-9.2);
+  \draw[comp] (us.east |- 0,-9.2) -- node[mult, above, pos=0.7]{0..*} (ug.west |- 0,-9.2);
+  \draw[dep] (bus.west) -- ++(-0.4,0) |- (0,0.5) -- (icmd.north |- 0,0.5) -- (icmd.north);
+  \draw[dep] ([yshift=-3mm]clip.north east) -- (10.95,0 |- clip.north east) -- node[lbl, pos=0.5, right]{\stereo{create}} (10.95,0 |- c4.south) -- (c4.south);
+  \draw[dep] (clip.south) -- (pm.north -| clip.south);
+\end{tikzpicture}}
+\end{center}
+
+\Subsection{Anwendung: Dienste und Nebenläufigkeit (autoneg::application)}
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \cls[anchor=north west, at={(0,0)}]{js}{\textbf{JobScheduler}}{- executor: ITaskExecutor\&\\- budget: MemoryBudget}{+ submit(j: unique\_ptr<Job>,\\\quad p: Priority): JobHandle\\+ configure(c: ThreadConfig)\\+ concurrency(): int\\+ budget(): MemoryBudget\&\\+ parallelFor(p, count, lanes,\\\quad body)\\+ shutdown()}
+  \cls[anchor=north west, at={(6.0,0)}]{job}{\ifc{Job}}{}{+ name(): string\\+ run(c: JobContext\&):\\\quad expected<void>}
+  \cltwo[anchor=north west, at={(11.4,0)}]{jctx}{\val{JobContext}}{+ cancel: CancelToken\\+ priority: Priority\\+ progress: function<void(\\\quad done, total: int)>}
+  \def\rb{-5.4}
+  \cltwo[anchor=north west, at={(0,\rb)}]{prio}{\enm{Priority}\\\scriptsize\textit{(autoneg::ports)}}{Interactive \textbar{} Background\\Batch}
+  \cls[anchor=north west, at={(4.2,\rb)}]{ej}{\textbf{ExportJob}}{\textit{(intern im ExportService)}}{}
+  \cls[anchor=north west, at={(8.4,\rb)}]{aj}{\textbf{DetectJob, MeasureJob}}{\textit{(intern im AnalysisService)}}{}
+  \cls[anchor=north west, at={(12.6,\rb)}]{tj}{\textbf{ThumbJob, PdfJob,}\\\textbf{PrintJob, OpenJob}}{\textit{(intern in den Diensten)}}{}
+  \foreach \c in {ej,aj,tj} { \draw[line, dashed] (\c.north) -- (\c.north |- 0,\rb+0.35); }
+  \draw[line, dashed] (ej.north |- 0,\rb+0.35) -- (tj.north |- 0,\rb+0.35);
+  \draw[real] (job.south |- 0,\rb+0.35) -- (job.south);
+  \draw[comp] (js.east |- 0,-1.0) -- node[mult, above, pos=0.7]{0..*} (job.west |- 0,-1.0);
+  \draw[dep] (job.east |- 0,-1.0) -- (jctx.west |- 0,-1.0);
+  \cls[anchor=north west, at={(0,-8.2)}]{jh}{\textbf{JobHandle}}{- state: shared\_ptr<JobState>}{+ progress(): double\\+ status(): JobStatus\\+ cancel()\\+ wait(): expected<void>\\+ done(): bool}
+  \cltwo[anchor=north west, at={(5.6,-8.2)}]{tc}{\val{ThreadConfig}}{+ workers: int \textit{(0 = alle Kerne)}\\+ memoryBudget: size\_t\\\quad\textit{(Kompositionswurzel: ganzer}\\\quad\textit{Arbeitsspeicher, K-M10-15)}\\+ tileSize: int = 1024\\+ previewMaxMp: double = 8}
+  \cls[anchor=north west, at={(11.2,-8.2)}]{mb}{\textbf{MemoryBudget}}{- total, used: size\_t\\- mtx: mutex\\- cv: condition\_variable}{+ acquire(bytes): expected<Lease>\\+ acquireUpTo(bytes): Lease\\+ tryAcquire(bytes):\\\quad optional<Lease>\\+ setTotal(bytes)}
+  \cls[anchor=north west, at={(0,-12.8)}]{rs}{\textbf{RenderService}}{- thread: jthread\\- pending: optional<RenderRequest>\\- running: optional<CancelToken>\\- mtx: mutex, cv: condition\_var.\\- renderer: IRenderer\&}{+ request(r: RenderRequest): uint64\\+ idle()}
+  \cls[anchor=north west, at={(5.6,-12.8)}]{pq}{\textbf{PersistenceQueue}}{- thread: jthread\\- latest: map<FrameId, SidecarData>\\- mtx: mutex, cv: condition\_var.\\- repo: IEditRepository\&}{+ enqueue(f: Frame, d: SidecarData)\\+ flush()}
+  \cls[anchor=north west, at={(11.2,-12.8)}]{es}{\textbf{ExportService}}{- jobs: JobScheduler\&\\- renderer: IRenderer\&\\- color: IColorEngine\&\\- writer: IImageWriter\&}{+ exportFrames(items, roll,\\\quad s: ExportSettings): JobHandle\\+ \underline{target(s, roll, f)}: expected<path>}
+  \cls[anchor=north west, at={(0,-17.4)}]{as}{\textbf{AnalysisService}}{- jobs: JobScheduler\&\\- bus: CommandBus\&\\- fns: AnalysisFunctions\\- hint: FrameHint}{+ detectFrame(f, roll, film,\\\quad parts: Part = All, current):\\\quad JobHandle\\+ measureBase(f, roll, r: NormRect):\\\quad JobHandle\\+ setFrameHint(h: FrameHint)\\+ setReport(r: Report)}
+  \cls[anchor=north west, at={(5.6,-17.4)}]{ts}{\textbf{ThumbnailService}}{- jobs: JobScheduler\&\\- renderer: IRenderer\&\\- cache: ICacheStore\&}{+ request(f, edits, film, size):\\\quad shared\_future<expected<Bytes>{}>\\+ request(f, edits, film, size, done)}
+  \cls[anchor=north west, at={(11.2,-17.4)}]{cs}{\textbf{ContactSheetService}}{- jobs: JobScheduler\&\\- renderer: IRenderer\&\\- document: IDocumentRenderer\&}{+ build(s, items, fmt):\\\quad vector<PageLayout>\\+ render(s, items, fmt, roll, ..):\\\quad expected<vector<RenderedPage>{}>\\+ exportPdf(items, roll, s, fmt, p)\\+ print(items, roll, s, fmt, ps)}
+  \cls[anchor=north west, at={(0,-22.9)}]{rsv}{\textbf{RollService}}{- rolls: IRollRepository\&\\- edits: IEditRepository\&\\- hasher: IContentHasher\&}{+ open(folder): expected<OpenedRoll>\\+ openFolder(folder, done): JobHandle\\+ close(folder)\\+ save(r: Roll): expected<void>}
+  \cls[anchor=north west, at={(5.6,-22.9)}]{obs}{\ifc{ISessionObserver}}{}{+ onEditChanged(f, rev)}
+  \cls[anchor=north west, at={(11.2,-22.9)}]{ird}{\ifc{IRenderer}}{}{+ render(r: RenderRequest):\\\quad expected<ImageBuffer>\\+ info(f, path): expected<SourceInfo>}
+  \cltwo[anchor=north west, at={([yshift=-5mm]obs.south west)}]{part}{\enm{AnalysisService::Part}}{Frame \textbar{} Base \textbar{} Levels\\Convert \textbar{} All \textit{(Bitmaske)}}
+  \draw[dep] (js.west) -- ++(-0.3,0) |- node[lbl, above, pos=0.8]{\stereo{create}} (jh.west);
+  \draw[dep] (es.north) -- (mb.south -| es.north);
+\end{tikzpicture}}
+\end{center}
+Die Dienste übersetzen Anwenderaktionen in Jobs und liefern \code{JobHandle}s für Fortschritt und Abbruch. \code{RenderService} und \code{PersistenceQueue} besitzen je einen eigenen Thread; alle übrigen Dienste rechnen ausschließlich über den \code{JobScheduler} in der Arena ihrer Priorität. Die Arenen stellt \code{ITaskExecutor} (A-02); \code{JobScheduler} verwaltet Status, Fortschritt, Abbruch, das Speicherbudget und das geordnete Herunterfahren (\code{shutdown} bricht offene Jobs ab und wartet; vor dem Start abgebrochene Jobs laufen nicht, K-M6-11).
+
+Für Tests ersetzbare Nähte (K-M6-08): \code{RenderService}, \code{ExportService}, \code{ThumbnailService} und \code{ContactSheetService} nutzen \code{IRenderer} (Implementierung \code{PipelineRenderer} über den \code{PipelineExecutor}); \code{AnalysisService} erhält \code{AnalysisFunctions} (Analysebild, Erkennung, Basismessung im Filmrand und im Rechteck; \code{AnalysisFunctions::standard} baut sie aus \code{FrameDetector} und \code{BaseMeter}). \code{detectFrame} führt die gewählten Teile aus (\code{Part}); Ergebnisse trägt der \code{SetAutomaticEntriesCommand} mit Herkunft \enquote{automatisch} ein, manuelle, kopierte und aus Vorlagen stammende Einträge bleiben (K-M6-10). Der Bericht (\code{setReport}) liefert Bewertung und Hinweise der Erkennung an die Oberfläche (K-M10-14).
+
+\code{ExportService} prüft Zieldateien vorab (\code{OverwritePolicy}: \code{Never} meldet \code{Conflict}, \code{Overwrite} nach Bestätigung), rendert im Export-Profil, verkleinert bei Bedarf (\code{ExportSettings::longEdge}), rechnet in das Zielprofil um (bei \code{grayscale} einkanalig in Grau 2,2) und schreibt mit eingebettetem ICC-Profil; Dateinamen-Platzhalter \code{\{roll\}}, \code{\{frame\}}, \code{\{name\}}, \code{\{film\}} (K-M6-13, K-M8-05, K-M10-08). \code{ThumbnailService} liefert das JPEG der Miniatur statt eines Bildpuffers; gleichzeitige Anfragen mit gleichem Schlüssel rechnen einmal (K-M8-02). \code{RollService} öffnet einen Ordner als Job oder synchron, liefert \code{OpenedRoll} mit den Bildern, ihren Begleitdaten, einem Kennzeichen \enquote{nur lesend} (Sperre einer anderen Instanz) und nicht zuordenbaren Begleitdateien (K-M8-01); den Rollen-Standard setzt der \code{SetRollDefaultsCommand} (K-M6-10). Platzhalter: \code{NoInferenceRuntime}, \code{NoFilmProfiles}, \code{NoDocumentRenderer} (K-M6-14, K-M9-03). Die Umwandlung der Vorlagen für Export und Kontaktabzug liegt in \code{application} (\code{presets.hpp}).
+
+\Subsection{Oberfläche (autoneg::ui)}
+\begin{center}\makebox[\textwidth][c]{%
+\begin{tikzpicture}[uml]
+  \foreach \x/\n/\t in {0/q1/QMainWindow, 4.4/q2/QRhiWidget, 8.6/q3/QWidget, 12.6/q4/QAbstractTableModel} {
+    \node[box, fill=opt, anchor=north west, minimum width=3.6cm, minimum height=0.7cm] (\n) at (\x,0) {\stereo{Qt}\\\textbf{\t}};
+  }
+  \cls[anchor=north west, at={(0,-1.6)}]{mw}{\textbf{MainWindow}}{- filmstrip: FilmstripView*\\- canvas: ImageCanvas*\\- editList: EditListPanel*\\- tools: QStackedWidget*\\- histogram: HistogramWidget*}{+ openFolder()\\+ selectFrame(f: FrameId)}
+  \cls[anchor=north west, at={(4.4,-1.6)}]{ic}{\textbf{ImageCanvas}}{- texture: QRhiTexture*\\- tool: ICanvasTool*\\- zoom: double}{+ setImage(img: QImage, r: QRectF)\\+ setZoom(z: Zoom)\\+ setTool(t: ICanvasTool*)}
+  \cls[anchor=north west, at={(8.6,-1.6)}]{tp}{\abs{ToolPanel}}{\# ui: UiController\&}{+ bind(e: const EditEntry*)}
+  \cls[anchor=north west, at={(12.6,-1.6)}]{elm}{\textbf{EditListModel}}{- list: EditList}{+ rowCount(), data()\\+ removeEntry(row: int)\\+ toggleEntry(row: int)}
+  \cls[anchor=north west, at={([yshift=-5mm]mw.south west)}]{fs}{\textbf{FilmstripView}}{- model: FilmstripModel*}{+ setRoll(r: const Roll\&)}
+  \cls[anchor=north west, at={([yshift=-6mm]ic.south west)}]{ict}{\ifc{ICanvasTool}}{}{+ paint(p: QPainter\&)\\+ mouse(e: QMouseEvent*)}
+  \cls[anchor=north west, at={([shift={(0.2,-6mm)}]tp.south west)}]{gp}{\textbf{GradationPanel}}{- grades: QButtonGroup*\\\quad\textit{(00 bis 5, halbe Stufen)}\\- split: QSlider*}{}
+  \cls[anchor=north west, at={([yshift=-6mm]elm.south west)}]{elp}{\textbf{EditListPanel}}{- view: QTableView*\\- model: EditListModel*}{}
+  \cls[anchor=north west, at={([yshift=-5mm]fs.south west)}]{hw}{\textbf{HistogramWidget}}{}{+ setHistogram(h: Histogram)}
+  \cls[anchor=north west, at={([shift={(0.2,-5mm)}]ict.south west)}]{crt}{\textbf{CropRotateTool}}{- rect: NormRect\\- angle: double}{+ straighten(a, b: QPointF)}
+  \cls[anchor=north west, at={([yshift=-5mm]gp.south west)}]{cvp}{\textbf{ConversionPanel}}{- filmType: QComboBox*\\- basePicker:\\\quad QPushButton*}{}
+  \cls[anchor=north west, at={([yshift=-5mm]elp.south west)}]{qsb}{\textbf{QtSessionBridge}\\\scriptsize QObject,\\\scriptsize\stereo{realize}\\\scriptsize ISessionObserver}{}{\textit{Signale (queued):}\\editChanged,\\previewReady,\\jobProgress}
+  \cls[anchor=north west, at={([yshift=-5mm]hw.south west)}]{ed}{\textbf{ExportDialog}}{}{+ settings(): ExportSettings}
+  \cls[anchor=north west, at={([yshift=-5mm]crt.south west)}]{rtt}{\textbf{RetouchTool}}{- radius: double}{}
+  \cls[anchor=north west, at={([yshift=-5mm]cvp.south west)}]{adp}{\textbf{AdjustPanel}}{- sliders: map<StepId,\\\quad QSlider*>}{}
+  \cls[anchor=north west, at={([yshift=-5mm]qsb.south west)}]{uic}{\textbf{UiController}}{- bus: CommandBus*\\- session: Session*\\- sync: SyncController*\\- preview: PreviewRequest}{\textit{virtuell (für Tests ersetzbar):}\\+ apply(c: unique\_ptr<\\\quad ICommand>): bool\\+ preview(l: EditList)\\+ currentList(): EditList\\+ undo(), redo(): bool}
+  \cls[anchor=north west, at={([yshift=-5mm]ed.south west)}]{csd}{\textbf{ContactSheetDialog}}{}{+ spec(): ContactSheetSpec}
+  \cls[anchor=north west, at={([yshift=-5mm]rtt.south west)}]{bpt}{\textbf{RectPickerTool}}{- rect: NormRect}{}
+  \cls[anchor=north west, at={([shift={(-0.2,-7mm)}]adp.south west)}]{pdl}{\textbf{PasteDialog}}{}{+ selection(): set<StepId>\\+ mode(): PasteMode}
+  \draw[inh] (mw.north) -- (q1.south -| mw.north);
+  \draw[inh] (ic.north) -- (q2.south -| ic.north);
+  \draw[inh] (tp.north) -- (q3.south -| tp.north);
+  \draw[inh] (elm.north) -- (q4.south -| elm.north);
+  \foreach \c in {gp,cvp,adp} { \draw[line] (\c.west) -- (\c.west -| 8.65,0); }
+  \coordinate (sp1) at (8.65,0 |- gp.north);
+  \draw[line] (8.65,0 |- adp.west) -- (sp1);
+  \draw[inh] (sp1) -- ([yshift=3mm]sp1) -| (tp.south);
+  \foreach \c in {crt,rtt,bpt} { \draw[line, dashed] (\c.west) -- (\c.west -| 4.45,0); }
+  \draw[real] (4.45,0 |- bpt.west) -- (4.45,0 |- ict.south) -- ([xshift=0.05cm]4.45,0 |- ict.south);
+  \draw[comp] (elp.north) -- (elm.south -| elp.north);
+\end{tikzpicture}}
+\end{center}
+Das Diagramm zeigt die tragenden Klassen; die Oberfläche hat sich mit den Wünschen des Nutzers weiterentwickelt (K-M8-06 bis K-M8-10, K-M10-08, K-M10-12 bis K-M10-16):
+\begin{itemize}
+  \item \code{GuiApplication} (Pimpl, Header ohne Qt) besitzt \code{QApplication}, \code{QtSessionBridge} und Hauptfenster; das Programm \code{autoneg} übergibt ihm die Dienste aus der Kompositionswurzel (\code{GuiServices}). Die Oberfläche verwendet \code{QT\_NO\_KEYWORDS}.
+  \item Zwei Ansichten: \emph{Leuchttisch} (\code{OverviewView}, alle Bilder; Export ohne Dialog und Kontaktabzug) und \emph{Entwickeln} (ein Bild). Filmstreifen und Leuchttisch wählen wie ein Dateimanager aus; \code{FilmstripModel} liefert Miniaturen und Bewertung (Sterne).
+  \item \code{ImportPage}: Pflichtauswahl des Filmtyps für eine neue Rolle, Abwahl einzelner Scans, optional sofortige Autokonvertierung.
+  \item Reiter Konvertierung (mit Autokonvertierung und den Schaltern Auto-Bildfeld, Auto-Basis, Basis messen, Konvertieren), Zuschnitt, Staubretusche, Gradation (nur S/W) und \enquote{Licht und Farbe} (\code{AdjustPanel}). Die Bedienelemente folgen dem Filmtyp (Tabelle~\ref{tab:filmtyp}); ohne Filmtyp sind Regler und Automatiken gesperrt.
+  \item \code{ParamSlider} bezieht Bereich und Neutralwert aus dem Parameterschema; \code{RectPickerTool} zieht ein Rechteck auf, z.\,B.\ den Messbereich der Filmbasis, \code{CropRotateTool} zeichnet den Rahmen gedreht auf dem Scan, \code{ViewMapping} bildet normierte auf Widget-Koordinaten ab.
+  \item \code{ImageCanvas} (\code{QRhiWidget}) kopiert die fertige Vorschau als Textur in das Ziel (ohne Shader); ohne Grafikschnittstelle nutzt sie das QRhi-Null-Backend. \code{QtSessionBridge} bereitet Bild, Beschnittmaske und Histogramm im Render-Thread auf und reicht Rückrufe aus Jobs in den UI-Thread.
+  \item Dialoge: \code{ExportDialog}, \code{ContactSheetDialog}, \code{PasteDialog} und \code{SettingsDialog} (u.\,a.\ Threadzahl und Speicherbudget).
+\end{itemize}
+\end{document}
