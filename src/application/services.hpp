@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <functional>
 #include <list>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -43,6 +44,14 @@ struct AnalysisFunctions
     std::function<base::Expected<analysis::BaseMeasurement>(const image::ImageBuffer&,
                                                             const model::NormRect&)>
         measureRect;
+    /// Messstreifen der Auto-Basis neben dem Bildfeld (analysis::findBaseZone); leer: nicht verfügbar.
+    std::function<std::optional<model::NormRect>(const image::ImageBuffer&, const analysis::RegionMap&,
+                                                 const model::NormRect&, analysis::BaseArea)>
+        findZone;
+    /// Basis im Messstreifen (analysis::BaseMeter::measureZone).
+    std::function<base::Expected<analysis::BaseMeasurement>(const image::ImageBuffer&, const analysis::RegionMap&,
+                                                            const model::NormRect&)>
+        measureZone;
 
     /// Echte Analyse: Bildfeld über IVision, Basis im Filmrand.
     [[nodiscard]] static AnalysisFunctions
@@ -131,6 +140,19 @@ public:
 
     /// Hinweis für die Bildfelderkennung (Format, Lage); gilt für folgende Aufträge.
     void setFrameHint(const analysis::FrameHint& h) { hint_ = h; }
+    /// Wo die Auto-Basis misst (Optionen neben Auto-Basis); gilt für folgende Aufträge.
+    void setBaseArea(analysis::BaseArea a) { baseArea_ = a; }
+    [[nodiscard]] analysis::BaseArea baseArea() const { return baseArea_; }
+
+    /// Anzeige der letzten Basismessung eines Bilds (LF-BAS-03): Messbereich und je Pixel des
+    /// Analysebilds (Quellkoordinaten), ob es gemessen oder verworfen wurde. Nur im UI-Thread;
+    /// nur für Messungen dieser Sitzung vorhanden.
+    struct BaseOverlay
+    {
+        model::NormRect area{0, 0, 0, 0};
+        analysis::BaseMask mask;
+    };
+    [[nodiscard]] std::optional<BaseOverlay> baseOverlay(const model::FrameId& f) const;
 
     /// Film-Farbprofil: bestimmt die Tonwertgrenzen (autoneg.densityrange) beim Konvertieren.
     /// Standard „Neutral“ gleicht Farbstiche automatisch je Kanal aus, „Unbearbeitet“ setzt nichts;
@@ -167,8 +189,10 @@ public:
     void setReport(Report r) { report_ = std::move(r); }
     /// Basis im vom Anwender gezogenen Rechteck messen (LF-BAS-04); Eintrag mit Herkunft
     /// manuell und source = "manual".
-    JobHandle measureBase(const model::Frame& f, std::shared_ptr<const model::Roll> roll,
-                          model::NormRect rect);
+    /// Bei S/W-Negativ (film) wird wie bei der Automatik auf dem zu Grau gemischten Bild gemessen,
+    /// mit den Gewichten aus autoneg.bwmix in current.
+    JobHandle measureBase(const model::Frame& f, std::shared_ptr<const model::Roll> roll, model::NormRect rect,
+                          model::FilmType film = model::FilmType::ColorNegative, model::EditList current = {});
 
 private:
     enum Part : unsigned
@@ -189,8 +213,12 @@ private:
     AnalysisFunctions fns_;
     std::shared_ptr<AnalysisCache> cache_ = std::make_shared<AnalysisCache>(); ///< teilen sich die Jobs
     analysis::FrameHint hint_;
+    analysis::BaseArea baseArea_ = analysis::BaseArea::Perforation;
     FilmProfile profile_;
     Report report_;
+    /// Anzeige der Basismessungen je Bild; nur im UI-Thread gelesen und geschrieben.
+    std::shared_ptr<std::map<model::FrameId, BaseOverlay>> overlays_ =
+        std::make_shared<std::map<model::FrameId, BaseOverlay>>();
 };
 
 /// Setzt Ergebnisse einer Automatik: nur, wo kein Eintrag des Anwenders steht.

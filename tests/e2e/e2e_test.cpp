@@ -17,6 +17,7 @@
 #include "ui/image_canvas.hpp"
 #include "ui/import_page.hpp"
 #include "ui/main_window.hpp"
+#include "ui/original_view.hpp"
 #include "ui/panels.hpp"
 #include "ui/translations.hpp"
 #include "ui/views.hpp"
@@ -129,6 +130,36 @@ TEST_F(E2E, E_10_SwitchFilmType)
         const auto before = window->previewsShown();
         EXPECT_TRUE(waitFor([&] { return window->previewsShown() > before; })) << t;
     }
+}
+
+// Wunsch 10.12.2026: Häkchen „Ergebnis in Graustufen“ nur bei S/W, setzt und entfernt den
+// Schritt; Fenster „Original“ rechts unten zeigt den unveränderten Scan des aktuellen Bilds.
+TEST_F(E2E, M11_GrayscaleCheckboxAndOriginalView)
+{
+    start(2, model::FilmType::BwNegative);
+    auto* gray = window->conversionPanel()->findChild<QCheckBox*>(QStringLiteral("grayscale"));
+    ASSERT_NE(gray, nullptr);
+    EXPECT_TRUE(gray->isVisibleTo(window->conversionPanel()));
+    gray->click();
+    ASSERT_NE(entry("autoneg.grayscale"), nullptr);
+    EXPECT_TRUE(gray->isChecked());
+    gray->click();
+    EXPECT_EQ(entry("autoneg.grayscale"), nullptr);
+    EXPECT_FALSE(gray->isChecked());
+
+    auto* dock = window->findChild<QDockWidget*>(QStringLiteral("originalDock"));
+    ASSERT_NE(dock, nullptr);
+    EXPECT_EQ(window->dockWidgetArea(dock), Qt::BottomDockWidgetArea);
+    auto* original = window->findChild<ui::OriginalView*>(QStringLiteral("originalView"));
+    ASSERT_NE(original, nullptr);
+    EXPECT_TRUE(waitFor([&] { return !original->image().isNull(); }));
+
+    // Farbnegativ: kein Häkchen
+    QComboBox* type = window->conversionPanel()->filmType();
+    const int i = type->findData(QStringLiteral("color"));
+    type->setCurrentIndex(i);
+    Q_EMIT type->activated(i);
+    EXPECT_FALSE(gray->isVisibleTo(window->conversionPanel()));
 }
 
 // E-12: LF-KON-09 … -12

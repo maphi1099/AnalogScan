@@ -146,6 +146,10 @@ Q_SIGNALS:
     void pickBaseToggled(bool on);
     void convertToggled(bool on);
     void frameOptionsRequested();
+    /// Optionen der Auto-Basis (wo gemessen wird, Erklärung der Anzeige).
+    void baseOptionsRequested();
+    /// Häkchen „Ergebnis in Graustufen“ (nur S/W): an = Schritt autoneg.grayscale eintragen.
+    void grayscaleToggled(bool on);
     /// Film-Farbprofil gewählt: kUnprocessed, kNeutral oder der Name eines gespeicherten.
     void filmProfileChosen(const QString& key);
     void showBaseAreaToggled(bool on);
@@ -161,6 +165,7 @@ private:
     QPushButton* autoBase_ = nullptr;
     QPushButton* pickBase_ = nullptr;
     QPushButton* convert_ = nullptr;
+    QCheckBox* grayscale_ = nullptr;
     QLabel* quality_ = nullptr;
     bool pickActive_ = false;
     QStringList busy_;

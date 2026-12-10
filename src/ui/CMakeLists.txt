@@ -12,6 +12,7 @@ autoneg_add_module(ui
         image_canvas.cpp
         import_page.cpp
         main_window.cpp
+        original_view.cpp
         panels.cpp
         retouch_geometry.cpp
         qt_session_bridge.cpp

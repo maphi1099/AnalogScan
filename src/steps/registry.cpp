@@ -30,6 +30,7 @@ base::Expected<void> registerStandardSteps(pipeline::StepRegistry& registry, Fla
         std::make_unique<SaturationStep>(),
         std::make_unique<DenoiseStep>(),
         std::make_unique<SharpenStep>(),
+        std::make_unique<GrayscaleStep>(),
     };
     for (auto& step : all) {
         if (auto ok = registry.add(std::move(step)); !ok) {

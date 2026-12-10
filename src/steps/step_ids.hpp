@@ -31,6 +31,7 @@ inline constexpr std::string_view tonecurve = "autoneg.tonecurve";
 inline constexpr std::string_view saturation = "autoneg.saturation";
 inline constexpr std::string_view denoise = "autoneg.denoise";
 inline constexpr std::string_view sharpen = "autoneg.sharpen";
+inline constexpr std::string_view grayscale = "autoneg.grayscale";
 } // namespace id
 
 /// Parameternamen der Schritte (gespeichert in den Begleitdateien: nie ändern).
@@ -110,6 +111,7 @@ inline constexpr int tonecurve = 170;
 inline constexpr int saturation = 180;
 inline constexpr int denoise = 190;
 inline constexpr int sharpen = 200;
+inline constexpr int grayscale = 210; ///< ganz am Ende: wirkt auf das fertige Ergebnis
 } // namespace rank
 
 [[nodiscard]] inline model::StepId stepId(std::string_view id)

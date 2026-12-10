@@ -39,6 +39,10 @@ public:
     [[nodiscard]] RegionClass classOf(model::NormPoint p) const;
     /// Klasse im entzerrten Klassenbild (Pixel).
     [[nodiscard]] RegionClass at(int x, int y) const;
+    /// Punkt p (normiert auf das Quellbild) im entzerrten Klassenbild (Pixel, nicht gerundet).
+    [[nodiscard]] base::Point2 toDeskewed(model::NormPoint p) const;
+    /// Umkehrung von toDeskewed: Pixel des entzerrten Klassenbilds → normiert im Quellbild.
+    [[nodiscard]] model::NormPoint toSource(base::Point2 q) const;
     /// Filmrand-Bereiche (normiert, entzerrte Koordinaten wie FrameDetection::frame).
     [[nodiscard]] const std::vector<model::NormRect>& rebate() const noexcept { return rebate_; }
     /// Anteil der Pixel je Klasse (Background, Holder, Rebate, Image).

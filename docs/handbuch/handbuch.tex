@@ -149,6 +149,10 @@ schließt die aktive Ansicht.
         dieselben Sterne ebenfalls), \menu{Verwerfen} (\taste{X}) und \menu{Kopierte
         Bearbeitungsoptionen übernehmen auf:} \menu{Auswahl} bzw. \menu{alle}. Nicht lesbare
         Dateien erscheinen rot.
+  \item[Original] Rechts neben dem Filmstreifen: der unveränderte Scan des aktuellen Bilds,
+        ganz und ungeschnitten, nur in seine Lage gedreht. So sieht man jederzeit, wie das
+        Negativ vor der Bearbeitung aussah. Ein- und ausblenden wie die anderen Fenster
+        (\menu{Ansicht}).
   \item[Werkzeuge] Rechts, mit den Reitern \menu{Konvertierung} (immer vorn),
         \menu{Zuschnitt} (Zuschneiden und Drehen, Vierteldrehungen, Spiegeln),
         \menu{Staubretusche}, \menu{Gradation} (nur bei S/W-Negativ) und \menu{Licht und
@@ -228,7 +232,14 @@ Klick entfernt ihn wieder.
         AutoNeg mit diesem Format weiter.
         Bleibt am Rand des Bildfelds ein schmaler Streifen Filmrand, schneidet AutoNeg ihn ab
         (höchstens 4\,\% je Seite).
-  \item[Auto-Basis] misst nur die Filmbasis (den unbelichteten Filmrand). Findet AutoNeg keinen
+  \item[Auto-Basis] misst nur die Filmbasis (den unbelichteten Filmrand). Wo genau, legt
+        \menu{Optionen …} daneben fest: \menu{Filmrand zwischen Perforation und Bild}
+        (Standard; der Streifen zwischen Bildkante und Perforationslöchern, bei Rollfilm bis zur
+        Filmkante) oder \menu{Steg zwischen den Bildern} (der unbelichtete Streifen zum
+        Nachbarbild). Die Perforationslöcher selbst zählen nie mit. Fehlt der gewählte Bereich,
+        misst AutoNeg im anderen, dann im ganzen Filmrand, und meldet das. Weicht der Steg
+        deutlich vom Filmrand ab (überlappende Bilder: der Streifen liegt im Nachbarbild),
+        verwendet AutoNeg ihn nicht. Findet AutoNeg keinen
         Filmrand (randlos gescannt), schätzt es die Basis aus den hellsten Stellen des
         Negativs und meldet \enquote{Kein Filmrand gefunden, Basis aus dem Bild geschätzt}.
         Ist der Filmrand ungleichmäßig, erscheint \enquote{Filmrand ungleichmäßig
@@ -240,7 +251,12 @@ Klick entfernt ihn wieder.
         dabei ausgelassen. \menu{Auto-Basis} und \menu{Basis messen} schließen sich aus: Die
         eine ersetzt die andere. Wird der gedrückte Schalter abgewählt, ist die Basis entfernt.
   \item[Messbereich anzeigen] zeigt das ganze, ungeschnittene Bild mit dem Bereich, in dem
-        die Basis gemessen wurde.
+        die Basis gemessen wurde (gelb gestrichelt). Dazu sind die Pixel eingefärbt: grün die,
+        aus denen die Basis berechnet wurde, rot die im Bereich, die als Ausreißer verworfen
+        wurden (Staub, Randbeschriftung, Lichtleck); Bild, Perforation und Leuchtfläche bleiben
+        ohne Farbe. Die Pixel gibt es nach einer Messung in der laufenden Sitzung. Eine
+        Erklärung der Farben steht oben links im Bild; sie lässt sich unter
+        \menu{Auto-Basis}~\textrightarrow~\menu{Optionen …} ausschalten.
   \item[Film-Farbprofil] bestimmt, wie das Negativ in Farbe umgesetzt wird:
         \menu{Unbearbeitet} kehrt nur um (keine Streckung, keine Farbanpassung),
         \menu{Neutral} (Standard) setzt Schwarz- und Weißpunkt automatisch aus dem Bild, je
@@ -249,6 +265,12 @@ Klick entfernt ihn wieder.
         weiteren Konvertierungen.
   \item[Konvertieren] kehrt das Negativ mit der gemessenen Filmbasis um. Ohne Basis geht das
         nicht: zuerst \menu{Auto-Basis} oder \menu{Basis messen}.
+  \item[Ergebnis in Graustufen] (nur S/W-Negativ, unter \menu{Konvertieren}) nimmt ganz am
+        Ende jede Restfarbe aus dem fertigen Bild, etwa aus Filmbasis, Licht oder Scan.
+        \menu{Konvertieren} und die Autokonvertierung setzen das Häkchen; es lässt sich
+        abwählen. Ohne Konvertierung wirkt es nicht. Bei S/W misst AutoNeg Basis und
+        Tonwerte ohnehin auf dem grau gemischten Bild, so dass schon die Konvertierung
+        neutral ist.
 \end{description}
 Solange eine Automatik rechnet, dreht sich am Schalter ein Symbol, und der Schalter ist
 gesperrt. Auto-Bildfeld, Auto-Basis und Konvertieren lesen den Scan nur einmal; der zweite und

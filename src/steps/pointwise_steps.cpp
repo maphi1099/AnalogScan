@@ -21,7 +21,7 @@ const FilmTypeMask bwOnly{FilmType::BwNegative};
 const FilmTypeMask colorOnly{FilmType::ColorNegative};
 const FilmTypeMask colorAndSlide{FilmType::ColorNegative, FilmType::Slide};
 
-constexpr base::Vec3 luminanceWeights{0.2627, 0.6780, 0.0593};
+constexpr base::Vec3 luminanceWeights = bwLuminanceWeights;
 
 double safe(double v)
 {
@@ -44,6 +44,18 @@ void BwMixStep::emit(pipeline::PixelProgramBuilder& b, const model::ParamSet& p,
     if (std::abs(sum) > 1e-9) {
         w = {w.x / sum, w.y / sum, w.z / sum};
     }
+    b.matrix(base::Mat3{{w.x, w.y, w.z, w.x, w.y, w.z, w.x, w.y, w.z}});
+}
+
+GrayscaleStep::GrayscaleStep()
+    : DescribedPointwise(
+          describe(id::grayscale, rank::grayscale, "Ergebnis in Graustufen", Phase::Output, {}, bwOnly))
+{}
+
+void GrayscaleStep::emit(pipeline::PixelProgramBuilder& b, const model::ParamSet& /*p*/,
+                         const pipeline::StepContext& /*ctx*/) const
+{
+    const base::Vec3 w = bwLuminanceWeights; // Summe 1
     b.matrix(base::Mat3{{w.x, w.y, w.z, w.x, w.y, w.z, w.x, w.y, w.z}});
 }
 

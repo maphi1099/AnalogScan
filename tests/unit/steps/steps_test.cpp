@@ -117,11 +117,12 @@ base::Vec3 pixel(const image::ImageBuffer& img, int x, int y)
 }
 
 /// Steps ohne Identität als Neutralwert (Abweichung T-02): Filmtyp, Dichte, Tonwertgrenzen,
-/// S/W-Mischung (bei S/W immer aktiv), Gradation (Stufe 2 ist eine Papierkennlinie).
+/// S/W-Mischung (bei S/W immer aktiv), Gradation (Stufe 2 ist eine Papierkennlinie), Graustufen
+/// (der Eintrag selbst ist das Häkchen).
 bool hasIdentity(std::string_view s)
 {
     return s != id::filmmode && s != id::density && s != id::densityrange && s != id::bwmix &&
-           s != id::gradation;
+           s != id::gradation && s != id::grayscale;
 }
 
 FilmType activeFilm(const pipeline::StepDescriptor& d)
@@ -163,6 +164,37 @@ TEST_F(Steps, U_STP_01_NeutralValuesLeaveImageUnchanged)
     EXPECT_GE(checked, 14);
     // Leuchtfläche ohne Profil
     EXPECT_TRUE(registry.find(stepId(id::flatfield))->isNeutral(ParamSet{}.with("profile", std::string())));
+}
+
+// Wunsch 10.12.2026 (zu LF-KON-03): „Ergebnis in Graustufen“ macht das konvertierte S/W-Ergebnis
+// kanalgleich, auch wenn danach noch Farbe hineinkommt (hier: Tonkurve nur im Rotkanal). Ohne
+// Konvertierung wirkt der Schritt nicht.
+TEST_F(Steps, M11_GrayscaleRemovesColorAfterConversion)
+{
+    const image::ImageBuffer src = testImage();
+    model::Curve red;
+    red.points = {{0.0, 0.0}, {0.5, 0.7}, {1.0, 1.0}};
+    const EditList colored =
+        film(FilmType::BwNegative).with(entry(id::tonecurve, ParamSet{}.with(key::curveR, red)));
+    const image::ImageBuffer tinted = apply(colored, src, FilmType::BwNegative);
+    const image::ImageBuffer gray =
+        apply(colored.with(entry(id::grayscale, ParamSet{})), src, FilmType::BwNegative);
+    double tint = 0.0;
+    double rest = 0.0;
+    for (int y = 0; y < src.spec().height; y += 5) {
+        for (int x = 0; x < src.spec().width; x += 5) {
+            const base::Vec3 a = pixel(tinted, x, y);
+            const base::Vec3 g = pixel(gray, x, y);
+            tint = std::max(tint, std::abs(a.x - a.y));
+            rest = std::max({rest, std::abs(g.x - g.y), std::abs(g.y - g.z)});
+        }
+    }
+    EXPECT_GT(tint, 0.01) << "ohne Graustufen bleibt der Farbstich";
+    EXPECT_LT(rest, 1e-5);
+    // nicht konvertiert: kein Einfluss
+    const EditList raw = scanOnly(FilmType::BwNegative);
+    EXPECT_TRUE(bitEqual(apply(raw.with(entry(id::grayscale, ParamSet{})), src, FilmType::BwNegative),
+                         apply(raw, src, FilmType::BwNegative)));
 }
 
 // NF-REL-02

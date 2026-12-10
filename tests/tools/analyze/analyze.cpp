@@ -1,6 +1,7 @@
 // Werkzeug für K-11 (Vorbereitung): Bildfeld-, Schräglagen- und Basiserkennung auf echten
 // Scans mit den echten Adaptern. Schreibt bericht.csv und je Scan ein Übersichtsbild (PNG)
-// mit eingezeichnetem Bildfeld (grün) und Filmrand-Klassen. Kein Teil der Anwendung.
+// mit eingezeichnetem Bildfeld (grün), Filmrand-Klassen und den Messpixeln der Auto-Basis
+// (magenta verwendet, gelb verworfen; Perforation im Übersichtsbild, Steg in <name>_steg.png). Kein Teil der Anwendung.
 //
 //   autoneg_analyze <color|bw|slide> <ausgabeordner> <raw-datei> [<raw-datei> ...]
 
@@ -15,6 +16,7 @@
 #include <cmath>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -105,6 +107,37 @@ image::ImageBuffer overlay(const image::ImageBuffer& img, const analysis::FrameD
         .value();
 }
 
+/// Messpixel der Basis einzeichnen (LF-BAS-03): verwendet magenta, verworfen gelb.
+void paintMask(image::ImageBuffer& view, const analysis::BaseMask& m)
+{
+    if (m.empty() || m.width != view.spec().width || m.height != view.spec().height) {
+        return;
+    }
+    std::vector<float> out(view.host().begin(), view.host().end());
+    for (std::size_t i = 0; i < m.labels.size(); ++i) {
+        if (m.labels[i] == analysis::BaseMask::Used) {
+            out[i * 3] = 1.0F;
+            out[i * 3 + 1] = 0.0F;
+            out[i * 3 + 2] = 1.0F;
+        } else if (m.labels[i] == analysis::BaseMask::Rejected) {
+            out[i * 3] = 1.0F;
+            out[i * 3 + 1] = 1.0F;
+            out[i * 3 + 2] = 0.0F;
+        }
+    }
+    view = image::ImageBuffer::fromFloats(view.spec(), out).value();
+}
+
+std::string text(const base::Expected<analysis::BaseMeasurement>& m)
+{
+    if (!m) {
+        return "Fehler: " + m.error().message;
+    }
+    return std::to_string(m->transmission.x) + "/" + std::to_string(m->transmission.y) + "/" +
+           std::to_string(m->transmission.z) + "/n=" + std::to_string(m->samples) +
+           "/verworfen=" + std::to_string(m->rejected);
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -146,13 +179,27 @@ int main(int argc, char** argv)
         }
         const auto d = detector.detect(*small, film);
         std::string base = "-";
+        // Messstreifen der Auto-Basis (Wunsch 10.12.2026): Perforation und Steg
+        std::string zones = "-;-";
+        std::optional<analysis::BaseMeasurement> shown;
+        std::optional<analysis::BaseMeasurement> steg;
         if (d && film != model::FilmType::Slide) {
-            const auto m = analysis::BaseMeter{}.measure(*small, d->regions);
-            if (m) {
-                base = std::to_string(m->transmission.x) + "/" + std::to_string(m->transmission.y) + "/" +
-                       std::to_string(m->transmission.z) + "/n=" + std::to_string(m->samples);
-            } else {
-                base = "Fehler: " + m.error().message;
+            base = text(analysis::BaseMeter{}.measure(*small, d->regions));
+            zones.clear();
+            for (const analysis::BaseArea a : {analysis::BaseArea::Perforation, analysis::BaseArea::BetweenFrames}) {
+                const auto z = analysis::findBaseZone(d->regions, d->frame, a, &*small);
+                if (!z) {
+                    zones += "kein Bereich;";
+                    continue;
+                }
+                const auto m = analysis::BaseMeter{}.measureZone(*small, d->regions, *z);
+                zones += text(m) + ";";
+                if (m && a == analysis::BaseArea::Perforation) {
+                    shown = *m;
+                }
+                if (m && a == analysis::BaseArea::BetweenFrames) {
+                    steg = *m;
+                }
             }
         }
         const auto ms =
@@ -160,7 +207,7 @@ int main(int argc, char** argv)
         const std::string name = path.parent_path().filename().string() + "_" + path.stem().string();
         if (d) {
             report << path.string() << ";ok;" << d->frame.x << ";" << d->frame.y << ";" << d->frame.w << ";"
-                   << d->frame.h << ";" << d->angleDeg << ";" << d->confidence << ";" << base << ";"
+                   << d->frame.h << ";" << d->angleDeg << ";" << d->confidence << ";" << base << ";" << zones
                    << ms.count() << "\n";
         } else {
             report << path.string() << ";nicht erkannt;" << d.error().message << ";" << ms.count() << "\n";
@@ -168,7 +215,16 @@ int main(int argc, char** argv)
         ports::WriteOptions o;
         o.format = ports::FileFormat::Png;
         o.bitDepth = 8;
-        (void)writer.write(outDir / (name + ".png"), overlay(*small, d ? &*d : nullptr), o);
+        image::ImageBuffer view = overlay(*small, d ? &*d : nullptr);
+        if (shown) {
+            paintMask(view, shown->mask);
+        }
+        (void)writer.write(outDir / (name + ".png"), view, o);
+        if (steg) {
+            image::ImageBuffer stegView = overlay(*small, d ? &*d : nullptr);
+            paintMask(stegView, steg->mask);
+            (void)writer.write(outDir / (name + "_steg.png"), stegView, o);
+        }
         std::cout << name << (d ? " ok" : " nicht erkannt") << " (" << ms.count() << " ms)\n";
     }
     return 0;

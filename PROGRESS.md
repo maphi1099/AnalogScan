@@ -312,6 +312,23 @@ Skalierung 1 → 8 Threads beim Einzelexport jetzt 1,5× – der Rechenanteil is
 - K-M10-24: Sitzungsprotokoll im Debug-Bau (`<Zwischenspeicher>/logs`, eine Datei je Sitzung, nie gelöscht; Aufträge, Befehle, Rendern, Speichern, Bedienung mit Zeit und Thread). **Bei Fehlersuche zuerst das neueste Sitzungsprotokoll lesen** (Windows: `%LOCALAPPDATA%\AutoNeg\logs`, Linux: `~/.cache/autoneg/logs`).
 - Tests: T-30, T-31. Windows Debug 375/375 (inkl. visual). Linux noch nicht gebaut (nur auf Ansage des Nutzers).
 
+### Neuer Rechner, Windows-Release mit Installer (10.12.2026)
+
+- Ablage jetzt `C:\Development\Analog Scan\AnalogScan` (Repository), Testbilder `C:\Development\Analog Scan\TestImages` (148 ARW in `100MSDCF`…`103MSDCF`, dazu `Hasselblad Test Raw` mit 3FR/HEIC), Planung in `planning/` im Repository. Neu: `CLAUDE.md` (Regeln), `BUILDING.md` + `tools/setup/install_tools_*` (Werkzeuge), `planning/abweichungen_planung.txt` (neu angelegt, alte Liste nicht vorhanden).
+- Umgebung: VS 2022 Build Tools 17.14.45 (MSVC 14.44.35207), LLVM 23.1.3 unter `%USERPROFILE%\Tools\LLVM` (ohne Admin), Ninja (winget), CMake 4.4.2, Python 3.13 (Miniforge), Inno Setup 6, vcpkg `C:\vcpkg` auf Baseline-Commit `664933b8`.
+- Behoben bzw. umgangen: B-49 (Leerzeichen im Pfad → `-DVCPKG_INSTALLED_DIR=C:/vcpkg/installed-autoneg`), B-50 (libjxl, Overlay-Port `cmake/ports/libjxl`).
+- Ergebnis `windows-release`: Build ohne Fehler; Tests 373 bestanden, 2 übersprungen (`K_01_DecodeAllOwnScansOnRequest` nur auf Anforderung, `E2E.M10_DebugSessionLog` nur im Debug-Bau), **2 fehlgeschlagen wegen Testdaten**: `K_01_ProbeAllOwnScans` (148 statt ≥ 300 RAW-Dateien), `K_01_FullDecodePerCamera` (`Fuji RAW/MSCF0358.RAF` fehlt). Installer `build/Release_Win/installer/AutoNeg-1.0.0-Setup-x64.exe` (18 MB) erzeugt, nicht installiert/erprobt.
+
+### S/W ohne Farbstich, Graustufen, Original-Fenster, Auto-Basis-Bereiche (10.12.2026)
+
+- **Fehler S/W-Farbstich behoben** (LF-KON-03, K-M3-14): Basis und Tonwertgrenzen wurden je Kanal auf dem farbigen Scan gemessen, die Pipeline mischt aber vor der Basiskorrektur zu Grau → Division färbte wieder ein. Jetzt misst `AnalysisService` (Automatik und `measureBase`) bei S/W auf dem mit den `bwmix`-Gewichten gemischten Bild (`grayMixed`). Farbnegativ unverändert (Test `M11_ColorKeepsPerChannelCorrection`).
+- Neuer Schritt `autoneg.grayscale` (Rang 210, nach Schärfen, nur S/W, wirkt nur konvertiert); Häkchen „Ergebnis in Graustufen“ unter „Konvertieren“ (auch bei Autokonvertierung sichtbar); Konvertieren/Autokonvertierung setzen es automatisch. Schrittliste 21 → 22 (`step_ids.txt`).
+- Fenster „Original“ (`ui/original_view.*`) rechts neben dem Filmstreifen: Scan nur mit Lage, über den Miniaturdienst (512 px, Plattencache).
+- Auto-Basis: `findBaseZone` (Streifen zwischen Bildkante und Perforation bzw. Steg zum Nachbarbild), `BaseMeter::measureZone`, Pixelmaske `BaseMask` (verwendet/verworfen) für alle Messungen. Wahl unter Auto-Basis → „Optionen …“ (Einstellungen `baseArea`, `baseAreaExplain`); Rückfall anderer Bereich → ganzer Filmrand → Schätzung, mit Hinweisen. Anzeige „Messbereich anzeigen“: Rechteck + grüne/rote Pixel + abschaltbare Erklärung. Filmbasis-Eintrag hat jetzt `source` = perforation/betweenFrames/rebate/estimate.
+- Echte Scans (`autoneg_analyze`, erweitert um beide Bereiche und Kontrollbilder): Perforationsstreifen passt zur Messung im ganzen Rand, verwirft deutlich weniger Pixel. Steg-Fehler gefunden und behoben: angeschnittene Nachbarbilder stehen im Klassenbild als Filmrand → Streifen endet jetzt dort, wo ein Kanal deutlich dichter wird; überlappende Bilder (kein Steg, MAT05202) → Plausibilitätsprüfung gegen den Perforationsstreifen (±15 % je Kanal), sonst Rückfall mit Hinweis.
+- Nebenbei gefunden und behoben (nötig für die Pixelanzeige): Bei Vierteldrehung/Spiegeln lagen gezogenes Messrechteck und angezeigter Messbereich falsch (Analyse im ungedrehten Scan, Fläche in der Lage). `orientRect`/`unorientRect`/`orientImage` in `ui/canvas_tools`.
+- Bekannt, nicht behoben: Bildfelderkennung bei einigen Scans falsch (MAT05198 Unterkante; MAT05097/MAT05140 sind Positive, Feld halbiert) – dann misst jede Basis-Variante falsch. Messbereich der Automatik in entzerrten, Pixelmaske in Quellkoordinaten (bei Schräglage leicht versetzt).
+
 ## Entscheidungen
 
 | Nr | Datum | Entscheidung |

@@ -6,6 +6,7 @@
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
+#include <QtGui/QTransform>
 #include <QtGui/QWheelEvent>
 
 #include <algorithm>
@@ -366,10 +367,96 @@ bool RectPickerTool::mouse(QMouseEvent* e, const ViewMapping& m)
 
 void RectPickerTool::paint(QPainter& p, const ViewMapping& m)
 {
+    if (!overlay_.isNull()) {
+        // Pixel blockig zeigen: jedes Messpixel bleibt als Fläche erkennbar
+        p.save();
+        p.setRenderHint(QPainter::SmoothPixmapTransform, false);
+        p.drawImage(m.imageRect, overlay_);
+        p.restore();
+    }
     if (rect_) {
         p.setPen(QPen(QColor(255, 200, 0), 1.5, Qt::DashLine));
+        p.setBrush(Qt::NoBrush);
         p.drawRect(m.toWidget(*rect_));
     }
+    if (!legend_.isEmpty()) {
+        // Erklärung oben links im Fenster, mit halbdurchsichtigem Grund
+        p.save();
+        const QRectF area = QRectF(p.window()).adjusted(10, 10, -10, -10);
+        const QRectF wanted(area.topLeft(), QSizeF(std::min(area.width(), 380.0), area.height()));
+        QRectF text = p.boundingRect(wanted.adjusted(8, 6, -8, -6), Qt::TextWordWrap, legend_);
+        const QRectF box = text.adjusted(-8, -6, 8, 6);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 170));
+        p.drawRoundedRect(box, 4, 4);
+        p.setPen(Qt::white);
+        p.drawText(text, Qt::TextWordWrap, legend_);
+        p.restore();
+    }
+}
+
+// --- Lage ----------------------------------------------------------------------------------------
+
+namespace {
+
+model::NormPoint orientPoint(model::NormPoint p, int q, bool fh, bool fv)
+{
+    if (fh) {
+        p.x = 1.0 - p.x;
+    }
+    if (fv) {
+        p.y = 1.0 - p.y;
+    }
+    for (int i = 0; i < ((q % 4) + 4) % 4; ++i) {
+        p = {1.0 - p.y, p.x};
+    }
+    return p;
+}
+
+model::NormPoint unorientPoint(model::NormPoint p, int q, bool fh, bool fv)
+{
+    for (int i = 0; i < ((q % 4) + 4) % 4; ++i) {
+        p = {p.y, 1.0 - p.x};
+    }
+    if (fv) {
+        p.y = 1.0 - p.y;
+    }
+    if (fh) {
+        p.x = 1.0 - p.x;
+    }
+    return p;
+}
+
+template <class Map>
+model::NormRect mapRect(const model::NormRect& r, Map map)
+{
+    const model::NormPoint a = map({r.x, r.y});
+    const model::NormPoint b = map({r.x + r.w, r.y + r.h});
+    return {std::min(a.x, b.x), std::min(a.y, b.y), std::abs(b.x - a.x), std::abs(b.y - a.y)};
+}
+
+} // namespace
+
+model::NormRect orientRect(const model::NormRect& r, int q, bool flipH, bool flipV)
+{
+    return mapRect(r, [&](model::NormPoint p) { return orientPoint(p, q, flipH, flipV); });
+}
+
+model::NormRect unorientRect(const model::NormRect& r, int q, bool flipH, bool flipV)
+{
+    return mapRect(r, [&](model::NormPoint p) { return unorientPoint(p, q, flipH, flipV); });
+}
+
+QImage orientImage(const QImage& img, int q, bool flipH, bool flipV)
+{
+    QImage out = img.flipped((flipH ? Qt::Horizontal : Qt::Orientations{}) |
+                             (flipV ? Qt::Vertical : Qt::Orientations{}));
+    const int turns = ((q % 4) + 4) % 4;
+    if (turns != 0) {
+        // QTransform::rotate dreht bei y nach unten im Uhrzeigersinn
+        out = out.transformed(QTransform().rotate(90.0 * turns));
+    }
+    return out;
 }
 
 // --- RetouchTool -------------------------------------------------------------------------------

@@ -1,0 +1,187 @@
+ABWEICHUNGEN ZWISCHEN PLANUNG UND PRODUKT – AutoNeg 1.0
+=========================================================
+
+Zweck: Sammelstelle für alle Abweichungen des Produkts von den Planungsdokumenten und für
+alle vom Nutzer verlangten Anforderungsänderungen. Die Planungsdokumente in diesem Ordner
+werden NICHT automatisch angepasst; der Nutzer arbeitet die Einträge selbst ein und
+markiert sie dann als "eingearbeitet".
+
+Bezugsdokumente (Stand der Analyse 2026-12-03):
+  - lastenheft_autoneg.tex   Version 0.6 vom 05.11.2026
+  - architektur_autoneg.tex  Version 0.4
+  - Latenheft.pdf, "Architektur beschreibung.pdf"  (gesetzte Fassungen; Version nicht
+    geprüft, kein PDF-Leser im Arbeitsverzeichnis verfügbar)
+Produktstand: Git-Commit 73596fb vom 06.11.2026 (Zweig main).
+
+Kennungen: D-xx Entscheidung, K-Mx-xx Abweichung aus der Umsetzung, T-xx Testauslegung
+(siehe PROGRESS.md). Status: offen | eingearbeitet | verworfen
+
+
+-------------------------------------------------------------------------------
+1. ALTE ABWEICHUNGSLISTE
+-------------------------------------------------------------------------------
+
+Die frühere Datei ..\Planning\abweichungen_planung.txt (mit K-M1-01 … K-M10-18, T-01 … T-28,
+Abschnitt G) liegt nicht mehr im Arbeitsverzeichnis. Lastenheft 0.6 nennt in seiner
+Änderungshistorie die bis 05.11.2026 eingearbeiteten Punkte (bis K-M10-18). Alles danach
+steht unten in Abschnitt 2/3. Falls die alte Datei noch existiert: bitte hierher kopieren
+oder ihre offenen Punkte nachtragen.
+
+
+-------------------------------------------------------------------------------
+2. LASTENHEFT 0.6 – ABWEICHUNGEN DES PRODUKTS (Analyse 2026-12-03)
+-------------------------------------------------------------------------------
+
+Nr   | Anforderung        | Lastenheft sagt                         | Produkt tatsächlich                                   | Quelle            | Status
+-----+--------------------+-----------------------------------------+-------------------------------------------------------+-------------------+-------
+L-01 | LF-IMP-09,         | Autokonvertierung beim Import wählbar   | Schalter "Automatisch konvertieren" standardmäßig AUS; | ee728ce, K-M10-22 | offen
+     | LF-KON-15          | und STANDARDMÄSSIG EINGESCHALTET        | Import ändert ohne Zutun nichts (Nutzerwunsch          |                   |
+     |                    |                                         | 06.11.2026, Test M10_ImportChangesNothingByDefault)   |                   |
+L-02 | LF-KON-06          | Automatische Farbneutralisierung        | Umgesetzt als "Film-Farbprofil": "Neutral" (Standard,  | D-22, a3f2643,    | offen
+     | (neu: Film-        | (abschaltbar)                           | gleicht je Kanal automatisch aus), "Unbearbeitet"      | e9ba835           |
+     | Farbprofil)        |                                         | (nur Umkehrung), eigene Profile (dauerhaft gespeichert,|                   |
+     |                    |                                         | Abweichung je Kanal: Filmbasis, Schwarz-/Weißpunkt,    |                   |
+     |                    |                                         | Schatten/Lichter/Mitten in RGB oder CMY, Gamma je      |                   |
+     |                    |                                         | Kanal). Funktion fehlt als eigene Anforderung;         |                   |
+     |                    |                                         | Begriff kollidiert mit "Filmprofile" (LF-PRO, V 1.1).  |                   |
+L-03 | LF-EDT-12          | Manuelle Retusche per Reparaturpinsel;  | Retusche mit Formen (Kreis, Pinsel, Radierer), Liste   | K-M10-23, 0a69128 | offen
+     | (LF-STB, V 1.1)    | automatische Erkennung erst V 1.1       | mit Namen/Haken; INNERHALB der Formen automatische     |                   |
+     |                    |                                         | Fehlersuche (Black-/Top-Hat, Empfindlichkeit,          |                   |
+     |                    |                                         | Fehlerbreite) + cv::inpaint. Teil von LF-STB-01/-03    |                   |
+     |                    |                                         | damit vorgezogen (nur halbautomatisch, im Bereich).    |                   |
+L-04 | LF-EDT-11          | "Einfache Rausch-/Kornminderung" (K)    | Zwei Verfahren wählbar: "Schnell" (bilateral) und      | D-21, d033c51     | offen
+     |                    |                                         | "Stark" (Non-Local Means)                              |                   |
+L-05 | LF-UI-02           | Stufenloser Zoom Einpassen bis mind.    | Zoom Einpassen … 800 % (Strg+Rad, Strg+Plus/Minus,     | K-M10-22,         | offen
+     |                    | 200 %, Verschieben                      | Regler + Prozentfeld), Ziehen mit wählbarer Maustaste  | K-M10-25          |
+     |                    |                                         | (Standard rechts), sofortige skalierte Anzeige, volle  |                   |
+     |                    |                                         | Auflösung im Hintergrund vorgeladen. Übererfüllt –     |                   |
+     |                    |                                         | nur Beschreibung ergänzen.                             |                   |
+L-06 | LF-GEO-07          | Bewertung der Erkennung wird mit        | Bewertung nur im Debug-Bau sichtbar; Anforderung nach  | D-20              | offen
+     |                    | Hinweisen angezeigt                     | Version 1.1 verschoben                                 |                   |
+L-07 | (neu) LF-UI-11     | – (nicht vorhanden)                     | Farbgenauigkeit des Bildschirms als neue Anforderung   | D-23              | offen
+     |                    |                                         | für Version 1.1 beschlossen; fehlt im Lastenheft       |                   |
+L-08 | NF-REL-03          | Fehler/Warnungen in Protokolldatei,     | Zusätzlich im Debug-Bau: Sitzungsprotokoll aller       | K-M10-24, ac1ff50 | offen
+     |                    | Detailgrad einstellbar                  | internen Ereignisse, je Sitzung eine Datei, nie        |                   |
+     |                    |                                         | gelöscht (<Zwischenspeicher>/logs)                     |                   |
+L-09 | LF-EDT-02,         | Drehen/Spiegeln                         | Drehen/Spiegeln führt Zuschnitt, Feindrehung und       | 712db98           | offen
+     | LF-EDT-03          |                                         | Retusche-Formen mit; "Drehung für alle" (mehrere       |                   |
+     |                    |                                         | Bilder). Präzisierung, keine Abweichung im Sinn.       |                   |
+L-10 | NF-PERF-01         | Vorschau <= 100 ms (95. Perzentil)      | Gemessen (61 MP, typische Bearbeitung): p95 208 ms     | PROGRESS          | offen
+     |                    |                                         | – NICHT ERFÜLLT; Referenzrechner nie gemessen          | 06.11.2026        |
+L-11 | NF-PERF-10/11      | Skalierung (Ziel >= 5x bei 8 Threads)   | Einzelexport 1,5x (Dekodieren/Schreiben überwiegen)    | PROGRESS          | offen
+     | (Messwert)         |                                         | – nicht erfüllt                                        |                   |
+L-12 | RB-06, NF-PORT-02, | Lizenzverträglichkeit; Linux-Paket      | Linux: Qt und LibRaw dynamisch gelinkt (Triplet        | D-19              | offen
+     | NF-PORT-05         |                                         | x64-linux-lgpl), Installer legt sie nach lib/autoneg.  |                   |
+     |                    |                                         | Lizenz der Anwendung selbst (OE-03) weiter offen.      |                   |
+L-13 | RB-03, NF-ARC-03   | Fremdbibliotheken nur über Adapter      | OpenCV wird zusätzlich direkt im Rechen-Backend        | D-21              | offen
+     |                    |                                         | (backend_cpu) benutzt (GaussianBlur, warpAffine,       |                   |
+     |                    |                                         | resize, bilateralFilter, NLM, morphologyEx, inpaint).  |                   |
+     |                    |                                         | Backend gilt damit als zweiter OpenCV-Adapter –        |                   |
+     |                    |                                         | Regel im Lastenheft/Architektur so festhalten.         |                   |
+L-14 | Referenz-Testset   | Mind. 60 Scans mit Soll-Annotation      | Weiterhin keine Annotationen (K-11/L-06 offen).        | PROGRESS          | offen
+     | (TS), K-11         | (Bildfeld, Basis); Beispieldateien      | Testbilder jetzt in ..\TestImages: 148 ARW in          |                   |
+     |                    | weiterer Hersteller                     | 100–103MSDCF + Ordner "Hasselblad Test Raw" (neu).     |                   |
+     |                    |                                         | CMake-Vorgabe AUTONEG_TESTDATA_DIR zeigt noch auf      |                   |
+     |                    |                                         | ../Testing/Data; Test K_01_ProbeAllOwnScans erwartet   |                   |
+     |                    |                                         | >= 400 RAW-Dateien.                                    |                   |
+L-15 | LF-EDT-07          | "Lichter und Tiefen"                    | Oberfläche heißt jetzt "Schatten" statt "Tiefen"       | 51f399e           | offen
+     |                    |                                         | (nur Begriff)                                          |                   |
+L-16 | LF-UI-08 /         | Handbuch                                | Handbuch docs/handbuch/handbuch.tex am 06.11.2026      | 2366055, 7f6f2d5  | offen
+     | NF-USE-03          |                                         | aktualisiert; Kopie "Handbuch-Autoneg.tex" und         |                   |
+     |                    |                                         | reflexion_autoneg.tex fehlen im Ordner planning/       |                   |
+
+
+-------------------------------------------------------------------------------
+3. ARCHITEKTUR 0.4 – ABWEICHUNGEN DES PRODUKTS (Analyse 2026-12-03)
+-------------------------------------------------------------------------------
+
+Ergebnis: Architektur 0.4 bildet keinen Punkt nach dem 05.11.2026 ab (D-19 … D-22,
+K-M10-22 … K-M10-25). Zeilenangaben beziehen sich auf architektur_autoneg.tex.
+
+Nr   | Bereich                   | Architektur sagt                         | Code tatsächlich                                      | Status
+-----+---------------------------+------------------------------------------+-------------------------------------------------------+-------
+A-01 | Fremdbibliothek im        | Z. 349/351, 208 (AE-17), 367, 622, 1203: | backend_cpu linkt opencv_core/imgproc/photo;          | offen
+     | Backend (D-21)            | Backend nur Highway + oneTBB             | architecture_rules.json erlaubt opencv für backend_cpu|
+A-02 | Thread-Modell             | Z. 640-668: fremde Threads nur OpenMP    | OpenCV-Threadpool im Backend, kein cv::setNumThreads; | offen
+     |                           | (LibRaw)                                 | Threadzahl-Einstellung greift dort nicht (ungeprüft)  |
+A-03 | IComputeBackend           | Z. 1206: denoise(in, strength),          | denoise(..., DenoiseMethod Fast/Strong),              | offen
+     |                           | inpaint(in, spots)                       | neu retouch(RetouchShapes, RetouchOptions),           |
+     |                           |                                          | neu parallelFor(n, fn)                                |
+A-04 | Kacheln parallel          | Z. 623, 1041: Kacheln nacheinander       | pipeline_executor.cpp: parallelFor über Kacheln;      | offen
+     | (Ebene 2), Detailansicht  | (K-M2-10 offen), Detail mit runWhole     | render.hpp: roi = sichtbarer Ausschnitt               |
+A-05 | RetouchStep / -Tool       | Z. 1100: spots; Z. 1350: RetouchTool     | Parameter spots, shapes (Circle/Brush), sensitivity,  | offen
+     | (K-M10-23)                | mit radius                               | defectSize; neu RetouchPanel, RetouchGeometry         |
+A-06 | DenoiseStep               | Z. 1102: strength                        | zusätzlich method (0 schnell, 1 stark)                | offen
+A-07 | DensityRangeStep /        | Z. 1052: dMin, dMax, clip                | zusätzlich gamma (Vec3), profile, autoMin, autoMax;   | offen
+     | Film-Farbprofil (D-22)    |                                          | AnalysisService::FilmProfile; FilmProfilePanel        |
+A-08 | Ablage Film-Farbprofile   | Z. 812: presets/<Art>/ ohne Filmprofile  | gespeichert als PresetKind::Base (main_window.cpp);   | offen
+     |                           |                                          | IFilmProfileSource bleibt Platzhalter NoFilmProfiles  |
+A-09 | Sitzungsprotokoll         | Z. 776: nur autoneg.log mit Rotation     | Debug-Bau: <cache>/logs/autoneg-<Zeit>.log je Sitzung,| offen
+     | (K-M10-24)                |                                          | application/event_log.hpp (EventLog), setLogger an    |
+     |                           |                                          | JobScheduler, CommandBus, RenderService, Persistence  |
+A-10 | Linux-Triplet (D-19)      | Z. 221 (OE-03), 781, 785: x64-linux,     | x64-linux-lgpl: Qt und LibRaw dynamisch, Rest statisch| offen
+     |                           | Qt statisch                              |                                                       |
+A-11 | Befehle                   | Z. 1259-1268: kein SetOrientationCommand | SetOrientationCommand bildet Zuschnitt, Feindrehung   | offen
+     |                           |                                          | und Retusche mit ab (712db98)                         |
+A-12 | UI (K-M10-25)             | Z. 1338: ImageCanvas zoom/setZoom        | stufenloser Zoom, Vorladen voller Auflösung           | offen
+     |                           |                                          | (gui_application.hpp), viewTimer_, Hochkant-Vorschau  |
+A-13 | Architekturregeln (Code,  | Z. 146: apps/shared entfällt             | tools/architecture_rules.json: includeRoots autoneg   | offen
+     | nicht Dokument)           |                                          | enthält noch "shared/", description nennt "0.3"       |
+
+Ohne Abweichung: Schrittliste (21 Schritte), Module/Abhängigkeiten (außer A-01), Ports,
+Presets/Build-Ordner, Compiler/C++23, Installer, Benutzerverzeichnisse (außer logs/),
+Wegfall von autoneg-cli/apps/shared.
+
+
+-------------------------------------------------------------------------------
+4. ÄNDERUNGSPROTOKOLL – vom Nutzer verlangte Anforderungsänderungen
+-------------------------------------------------------------------------------
+
+Format je Eintrag:
+  [JJJJ-MM-TT] <Anforderungs-ID oder "neu">  <alt> -> <neu>
+               Anlass: Nutzerwunsch | Umsetzung   Dateien: <…>   Status: offen
+
+[2026-12-03] Arbeitsregel (kein Produktinhalt): Build immer mit allen Tests, außer der
+             Nutzer verlangt einen schnellen Build; Linux nur auf Aufforderung und nur mit
+             passender WSL; Anforderungsänderungen hier protokollieren, Planungsdokumente
+             nicht automatisch ändern. Betrifft NF-WART-02 ("Alle CTest-Presets auf beiden
+             Plattformen") – Linux-Prüfung erfolgt nicht mehr bei jedem Build.
+             Anlass: Nutzerwunsch   Dateien: CLAUDE.md   Status: offen
+
+[2026-12-03] Arbeitsregel (kein Produktinhalt): Lastenheft und Architektur sind dauerhaft
+             verbindlich; Abweichungen nur mit Zustimmung des Nutzers. Entwicklerwerkzeuge
+             stehen in BUILDING.md (betrifft NF-USE-03/NF-WART-02, Dokumentation der
+             Build-Umgebung).
+             Anlass: Nutzerwunsch   Dateien: CLAUDE.md, BUILDING.md   Status: offen
+
+[2026-12-10] LF-KON-03 (Fehler, keine Änderung der Anforderung): S/W-Ergebnis hatte einen
+             Farbstich. Ursache: Basis und Tonwertgrenzen wurden auf dem farbigen Scan je Kanal
+             gemessen, die Pipeline mischt aber vor der Basiskorrektur zu Grau (bwmix); die
+             Division durch die farbige Basis färbte das Bild wieder ein. Neu: bei S/W wird auf
+             dem gemischten Bild gemessen (entspricht K-M3-14).
+             Anlass: Nutzermeldung   Dateien: src/application/services.cpp   Status: offen
+
+[2026-12-10] neu (zu LF-KON-03/LF-KON-14): Häkchen "Ergebnis in Graustufen" im Reiter
+             Konvertierung unter "Konvertieren", nur bei S/W. Neuer Schritt autoneg.grayscale
+             ganz am Ende der Stufenfolge (nach dem Schärfen), wirkt nur auf das konvertierte
+             Ergebnis. Konvertieren und Autokonvertierung setzen das Häkchen automatisch; der
+             Anwender kann es entfernen. Architektur: Schrittliste 21 -> 22 Schritte.
+             Anlass: Nutzerwunsch   Dateien: src/steps/*, src/ui/panels.*   Status: offen
+
+[2026-12-10] neu (zu LF-UI-01/LF-KON-08): Fenster "Original" rechts unten neben dem
+             Filmstreifen zeigt dauerhaft den unveränderten Scan des aktuellen Bilds (ganzer Scan,
+             ohne Zuschnitt, nur in die Lage gedreht). Ein-/ausblendbar wie die anderen Fenster.
+             Architektur: neue UI-Klasse OriginalView (src/ui/original_view.*).
+             Anlass: Nutzerwunsch   Status: offen
+
+[2026-12-10] LF-BAS-01/-02 erweitert: Auto-Basis misst wahlweise (Optionen neben Auto-Basis)
+             (a) auf dem Steg zwischen den Bildern oder (b) im Filmrand zwischen Perforation
+             und Bild; ist der gewählte Bereich nicht vorhanden: der andere, dann der ganze
+             Filmrand, dann Schätzung (LF-BAS-05 c), jeweils mit Hinweis.
+             LF-BAS-03 erweitert: Anzeige zeigt Rechteck UND die tatsächlich gemessenen Pixel
+             farbig (verworfene Ausreißer in eigener Farbe); eine Erklärung der Anzeige ist
+             ein- und ausschaltbar (für erfahrene Anwender).
+             Umsetzung: Steg-Messung gilt nur, wenn sie je Kanal höchstens 15 % vom Filmrand
+             neben der Perforation abweicht (überlappende Bilder haben keinen Steg).
+             Anlass: Nutzerwunsch   Dateien: src/analysis/base_meter.*, src/application/services.*,
+             src/ui/main_window.cpp, src/ui/canvas_tools.*   Status: offen

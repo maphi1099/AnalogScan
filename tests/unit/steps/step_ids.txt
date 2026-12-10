@@ -19,3 +19,4 @@ autoneg.tonecurve 1
 autoneg.saturation 1
 autoneg.denoise 1
 autoneg.sharpen 1
+autoneg.grayscale 1

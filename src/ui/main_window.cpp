@@ -9,6 +9,7 @@
 #include "ui/edit_list_model.hpp"
 #include "ui/image_canvas.hpp"
 #include "ui/import_page.hpp"
+#include "ui/original_view.hpp"
 #include "ui/panels.hpp"
 #include "ui/translations.hpp"
 #include "ui/views.hpp"
@@ -23,6 +24,8 @@
 #include <QtGui/QDragEnterEvent>
 #include <QtGui/QDropEvent>
 #include <QtGui/QKeySequence>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QDialogButtonBox>
@@ -156,6 +159,7 @@ MainWindow::MainWindow(AppServices s, QWidget* parent)
     buildActions();
     defaultLayout_ = saveState();
     applyFrameHint();
+    applyBaseOptions();
     // QPointer: Meldungen können nach dem Schließen des Fensters ankommen
     s_.analysis.setReport([self = QPointer<MainWindow>(this)](const model::FrameId& f,
                                                               application::AnalysisService::FrameReport r) {
@@ -222,7 +226,11 @@ MainWindow::MainWindow(AppServices s, QWidget* parent)
     baseTool_->setPicked([this](const model::NormRect& r) {
         // Messrechteck im Filmrand (LF-BAS-04); die Fläche zeigt das ungeschnittene Bild
         if (const model::Frame* fr = frame(s_.session.current)) {
-            trackJob(s_.analysis.measureBase(*fr, roll_, r), tr("Basis messen"));
+            // Die Fläche zeigt das Bild in seiner Lage, gemessen wird im ungedrehten Scan
+            const model::EditList l = ui_->currentList();
+            const Lage o = orientationOf(l);
+            trackJob(s_.analysis.measureBase(*fr, roll_, unorientRect(r, o.q, o.fh, o.fv), filmOf(fr->id), l),
+                     tr("Basis messen"));
         }
         conversion_->setPickActive(false);
         setTool(0); // zurück zum zugeschnittenen Bild
@@ -379,6 +387,15 @@ void MainWindow::buildUi()
     stripDock->setWidget(stripBox);
     addDockWidget(Qt::BottomDockWidgetArea, stripDock);
     editorDocks_.push_back(stripDock);
+    // rechts neben dem Filmstreifen: der unveränderte Scan zum Vergleich (Wunsch 10.12.2026)
+    original_ = new OriginalView(this);
+    auto* originalDock = new QDockWidget(tr("Original"), this);
+    originalDock->setObjectName(QStringLiteral("originalDock"));
+    originalDock->setWidget(original_);
+    addDockWidget(Qt::BottomDockWidgetArea, originalDock);
+    splitDockWidget(stripDock, originalDock, Qt::Horizontal);
+    resizeDocks({stripDock, originalDock}, {4, 1}, Qt::Horizontal);
+    editorDocks_.push_back(originalDock);
 
     // Leuchttisch: Kopf mit Rolle und Filmtyp der Rolle, darunter alle Bilder im aktuellen Stand,
     // rechts Export und Kontaktabzug
@@ -664,6 +681,8 @@ void MainWindow::buildUi()
                QStringLiteral("convert"));
     });
     connect(conversion_, &ConversionPanel::frameOptionsRequested, this, [this] { doFrameOptions(); });
+    connect(conversion_, &ConversionPanel::baseOptionsRequested, this, [this] { doBaseOptions(); });
+    connect(conversion_, &ConversionPanel::grayscaleToggled, this, [this](bool on) { setGrayscale(on); });
     connect(conversion_, &ConversionPanel::autoConvertToggled, this, [this](bool on) { setAutoConvert(on); });
     // Film-Farbprofil: Wahl in Konvertierung oder Licht und Farbe; gilt für die markierten Bilder
     connect(conversion_, &ConversionPanel::filmProfileChosen, this,
@@ -1306,7 +1325,45 @@ void MainWindow::setTool(int which)
             setTool(0); // Häkchen zurück, Ansicht bleibt beim zugeschnittenen Bild
             return;
         }
-        areaTool_->setRect(area);
+        // gemessen im ungedrehten Scan, gezeigt in der Lage des Bilds; dazu die gemessenen Pixel
+        // (LF-BAS-03): grün verwendet, rot als Ausreißer verworfen
+        const Lage o = orientationOf(ui_->currentList());
+        areaTool_->setRect(orientRect(*area, o.q, o.fh, o.fv));
+        QImage pixels;
+        if (const auto ov = s_.analysis.baseOverlay(s_.session.current); ov && !ov->mask.empty()) {
+            pixels = QImage(ov->mask.width, ov->mask.height, QImage::Format_ARGB32);
+            for (int y = 0; y < ov->mask.height; ++y) {
+                auto* line = reinterpret_cast<QRgb*>(pixels.scanLine(y));
+                for (int x = 0; x < ov->mask.width; ++x) {
+                    const std::uint8_t v = ov->mask.labels[static_cast<std::size_t>(y) *
+                                                                static_cast<std::size_t>(ov->mask.width) +
+                                                            static_cast<std::size_t>(x)];
+                    line[x] = v == analysis::BaseMask::Used       ? qRgba(40, 220, 60, 170)
+                              : v == analysis::BaseMask::Rejected ? qRgba(240, 40, 40, 190)
+                                                                  : qRgba(0, 0, 0, 0);
+                }
+            }
+            pixels = orientImage(pixels, o.q, o.fh, o.fv);
+        }
+        areaTool_->setOverlay(pixels);
+        const auto explain = s_.settings.get("baseAreaExplain");
+        if (explain == nullptr || explain->asBool() == nullptr || *explain->asBool()) {
+            QString text = tr("Gelb gestrichelt: Bereich, in dem die Filmbasis gemessen wurde.");
+            if (!pixels.isNull()) {
+                text += QLatin1Char('\n') +
+                        tr("Grün: Pixel, aus denen die Basis berechnet wurde (unbelichteter Filmrand).") +
+                        QLatin1Char('\n') +
+                        tr("Rot: im Bereich, aber verworfen (Staub, Randbeschriftung, Lichtleck).") +
+                        QLatin1Char('\n') + tr("Ohne Farbe: Bild, Perforation und Leuchtfläche zählen nicht.");
+            } else {
+                text += QLatin1Char('\n') +
+                        tr("Die gemessenen Pixel zeigt AutoNeg nach einer Messung in dieser Sitzung.");
+            }
+            text += QLatin1Char('\n') + tr("Diese Erklärung ausblenden: Auto-Basis → Optionen …");
+            areaTool_->setLegend(text);
+        } else {
+            areaTool_->setLegend({});
+        }
         canvas_->setTool(areaTool_.get());
         break;
     }
@@ -1598,6 +1655,7 @@ void MainWindow::refreshCurrent()
     const model::FilmType film = filmOf(s_.session.current);
     conversion_->setFilm(film);
     conversion_->setAutoMode(autoConverted(s_.session.current));
+    requestOriginal();
     {
         const auto it = frameReports_.find(s_.session.current);
         conversion_->setQuality(it != frameReports_.end() ? it->second : QString());
@@ -2066,6 +2124,127 @@ void MainWindow::doFrameOptions()
                     model::JsonValue(orientation->currentData().toString().toStdString()));
     s_.settings.set("maxSkewDeg", model::JsonValue(skew->value()));
     applyFrameHint();
+}
+
+void MainWindow::doBaseOptions()
+{
+    QDialog d(this);
+    d.setWindowTitle(tr("Optionen der Auto-Basis"));
+    auto* layout = new QVBoxLayout(&d);
+    auto* text = new QLabel(
+        tr("Die Filmbasis wird im unbelichteten Film neben dem Bild gemessen. Wo genau, lässt sich hier wählen. Fehlt der gewählte Bereich, misst AutoNeg im anderen, dann im ganzen Filmrand, und meldet das."),
+        &d);
+    text->setWordWrap(true);
+    layout->addWidget(text);
+    auto* area = new QComboBox(&d);
+    area->setObjectName(QStringLiteral("baseArea"));
+    area->addItem(tr("Filmrand zwischen Perforation und Bild"), QStringLiteral("perforation"));
+    area->addItem(tr("Steg zwischen den Bildern"), QStringLiteral("betweenFrames"));
+    area->setItemData(0, tr("Streifen zwischen Bildkante und Perforationslöchern (bei Rollfilm: Filmkante)"),
+                      Qt::ToolTipRole);
+    area->setItemData(1, tr("Unbelichteter Steg zum Nachbarbild; braucht einen Scan, der ihn zeigt"),
+                      Qt::ToolTipRole);
+    const auto current = s_.settings.get("baseArea");
+    const QString key = current != nullptr && current->asString() != nullptr
+                            ? QString::fromStdString(*current->asString())
+                            : QStringLiteral("perforation");
+    area->setCurrentIndex(std::max(0, area->findData(key)));
+    auto* row = new QHBoxLayout;
+    row->addWidget(new QLabel(tr("Messen auf"), &d));
+    row->addWidget(area, 1);
+    layout->addLayout(row);
+    auto* explain = new QCheckBox(tr("Erklärung zur Anzeige „Messbereich anzeigen“ einblenden"), &d);
+    explain->setObjectName(QStringLiteral("baseAreaExplain"));
+    const auto ex = s_.settings.get("baseAreaExplain");
+    explain->setChecked(ex == nullptr || ex->asBool() == nullptr || *ex->asBool());
+    layout->addWidget(explain);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
+    layout->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    if (d.exec() != QDialog::Accepted) {
+        return;
+    }
+    s_.settings.set("baseArea", model::JsonValue(area->currentData().toString().toStdString()));
+    s_.settings.set("baseAreaExplain", model::JsonValue(explain->isChecked()));
+    applyBaseOptions();
+    if (showArea_) {
+        setTool(4); // Anzeige mit oder ohne Erklärung neu
+    }
+}
+
+void MainWindow::applyBaseOptions()
+{
+    const auto v = s_.settings.get("baseArea");
+    const bool frames = v != nullptr && v->asString() != nullptr && *v->asString() == "betweenFrames";
+    s_.analysis.setBaseArea(frames ? analysis::BaseArea::BetweenFrames : analysis::BaseArea::Perforation);
+}
+
+MainWindow::Lage MainWindow::orientationOf(const model::EditList& l) const
+{
+    Lage o;
+    if (const model::EditEntry* e = l.get(model::StepId(std::string(id::orientation))); e != nullptr && e->enabled) {
+        o.q = e->params.get<int>(key::quarterTurns).value_or(0);
+        o.fh = e->params.get<bool>(key::flipH).value_or(false);
+        o.fv = e->params.get<bool>(key::flipV).value_or(false);
+    }
+    return o;
+}
+
+void MainWindow::requestOriginal()
+{
+    const model::Frame* fr = frame(s_.session.current);
+    if (original_ == nullptr || fr == nullptr || !roll_ || !s_.bus.isOpen(fr->id)) {
+        return;
+    }
+    // nur die Lage: ganzer Scan ohne Zuschnitt, ohne Umkehrung (ohne autoneg.convert bleibt er roh)
+    model::EditList list;
+    const model::StepId orient{std::string(id::orientation)};
+    if (const model::EditEntry* e = s_.bus.history(fr->id).current().get(orient); e != nullptr && e->enabled) {
+        list = list.with(*e);
+    }
+    const Lage o = orientationOf(list);
+    const QString key = QString::fromStdString(fr->id.toHex()) + QStringLiteral("|%1|%2|%3").arg(o.q).arg(o.fh).arg(o.fv);
+    if (key == originalKey_) {
+        return;
+    }
+    originalKey_ = key;
+    original_->expect(fr->id);
+    // Ergebnis im Auftragsthread dekodieren, im UI-Thread zeigen (Fenster kann schon zu sein)
+    s_.thumbnails.request(*fr, list, roll_->filmType, 512,
+                          [view = QPointer<OriginalView>(original_), fid = fr->id](
+                              const application::ThumbnailService::Result& r) {
+                              QImage img;
+                              if (r) {
+                                  img = QImage::fromData(QByteArray(reinterpret_cast<const char*>(r->data()),
+                                                                    static_cast<qsizetype>(r->size())),
+                                                         "JPG");
+                              }
+                              QMetaObject::invokeMethod(
+                                  qApp,
+                                  [view, fid, img = std::move(img)] {
+                                      if (view) {
+                                          view->setImage(fid, img);
+                                      }
+                                  },
+                                  Qt::QueuedConnection);
+                          });
+}
+
+void MainWindow::setGrayscale(bool on)
+{
+    if (!on) {
+        removeSteps({id::grayscale});
+        return;
+    }
+    if (!roll_) {
+        return;
+    }
+    model::EditEntry e;
+    e.step = model::StepId(std::string(id::grayscale));
+    e.origin = model::Origin::Manual;
+    s_.bus.execute(application::SetEntryCommand(e), targets(), *roll_);
+    refreshCurrent();
 }
 
 double MainWindow::viewAspect() const

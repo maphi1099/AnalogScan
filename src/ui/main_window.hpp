@@ -57,6 +57,7 @@ class GradationPanel;
 class HistogramWidget;
 class ImageCanvas;
 class ImportPage;
+class OriginalView;
 class OverviewView;
 class RectPickerTool;
 class RetouchTool;
@@ -225,6 +226,22 @@ private:
     void doFrameOptions();
     /// Hinweis (Format, Lage) aus den Einstellungen an die Erkennung geben.
     void applyFrameHint();
+    /// Optionen der Auto-Basis: Messbereich und Erklärung der Anzeige (Einstellungen).
+    void doBaseOptions();
+    /// Messbereich der Auto-Basis aus den Einstellungen an die Analyse geben.
+    void applyBaseOptions();
+    /// Lage des aktuellen Bilds (Vierteldrehungen, Spiegeln).
+    struct Lage
+    {
+        int q = 0;
+        bool fh = false;
+        bool fv = false;
+    };
+    [[nodiscard]] Lage orientationOf(const model::EditList& l) const;
+    /// Fenster „Original“: unveränderten Scan des aktuellen Bilds anfordern (nur bei Änderung).
+    void requestOriginal();
+    /// Häkchen „Ergebnis in Graustufen“ für die markierten Bilder setzen oder entfernen.
+    void setGrayscale(bool on);
     /// Weißabgleich so setzen, dass die Stelle norm (0–1 im gezeigten Bild) neutral wird.
     void pickWhite(QPointF norm);
     void onFrameReport(const model::FrameId& f, const application::AnalysisService::FrameReport& r);
@@ -296,6 +313,8 @@ private:
     bool compare_ = false;
     bool showArea_ = false; ///< ganzes Bild mit Messbereich der Basis
     std::unique_ptr<RectPickerTool> areaTool_;
+    OriginalView* original_ = nullptr;
+    QString originalKey_; ///< zuletzt angefordert: Bild und Lage
     std::set<model::FrameId> manualConversion_; ///< Autokonvertierung abgewählt
     std::optional<model::FrameId> copiedFrom_;
     std::optional<model::FrameId> showFrameAfterDetect_;

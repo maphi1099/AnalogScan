@@ -365,10 +365,14 @@ ConversionPanel::ConversionPanel(UiController& ui, QWidget* parent)
     m->addWidget(quality_);
     QPushButton* autoBase = autoBase_;
     QPushButton* pickBase = pickBase_;
+    QPushButton* baseOptions =
+        button(tr("Optionen …"), QStringLiteral("baseOptions"),
+               tr("Wo die Auto-Basis misst: Steg zwischen den Bildern oder Filmrand neben der Perforation"));
     auto* baseRow = new QHBoxLayout;
-    baseRow->addWidget(autoBase);
-    baseRow->addWidget(pickBase);
+    baseRow->addWidget(autoBase, 1);
+    baseRow->addWidget(baseOptions);
     m->addLayout(baseRow);
+    m->addWidget(pickBase);
     // direkt unter der Basis: wo sie gemessen wurde
     showArea_ = new QCheckBox(tr("Messbereich anzeigen"), manual_);
     showArea_->setObjectName(QStringLiteral("showBaseArea"));
@@ -385,6 +389,12 @@ ConversionPanel::ConversionPanel(UiController& ui, QWidget* parent)
     m->addLayout(profileRow);
     m->addWidget(convert_);
     layout->addWidget(manual_);
+    // unter Konvertieren, auch bei Autokonvertierung sichtbar: wirkt erst auf das Ergebnis
+    grayscale_ = new QCheckBox(tr("Ergebnis in Graustufen"), this);
+    grayscale_->setObjectName(QStringLiteral("grayscale"));
+    grayscale_->setToolTip(
+        tr("Nimmt Restfarbe (Filmbasis, Licht, Scan) aus dem fertigen S/W-Bild; Konvertieren setzt das Häkchen automatisch"));
+    layout->addWidget(grayscale_);
     layout->addStretch(1);
     setFilmProfiles({}, FilmProfilePanel::kNeutral);
     connect(autoFrame_, &QPushButton::clicked, this, &ConversionPanel::autoFrameToggled);
@@ -392,6 +402,8 @@ ConversionPanel::ConversionPanel(UiController& ui, QWidget* parent)
     connect(pickBase_, &QPushButton::clicked, this, &ConversionPanel::pickBaseToggled);
     connect(convert_, &QPushButton::clicked, this, &ConversionPanel::convertToggled);
     connect(frameOptions, &QPushButton::clicked, this, &ConversionPanel::frameOptionsRequested);
+    connect(baseOptions, &QPushButton::clicked, this, &ConversionPanel::baseOptionsRequested);
+    connect(grayscale_, &QCheckBox::clicked, this, &ConversionPanel::grayscaleToggled);
     connect(profiles_, &QComboBox::activated, this,
             [this](int i) { Q_EMIT filmProfileChosen(profiles_->itemData(i).toString()); });
     connect(auto_, &QCheckBox::toggled, this, [this](bool on) {
@@ -400,7 +412,7 @@ ConversionPanel::ConversionPanel(UiController& ui, QWidget* parent)
     });
     filmButtons_ = {autoFrame_, auto_};
     baseControls_.push_back(convert_);
-    baseControls_.insert(baseControls_.end(), {autoBase, pickBase, showArea_});
+    baseControls_.insert(baseControls_.end(), {autoBase, baseOptions, pickBase, showArea_});
     connect(showArea_, &QCheckBox::toggled, this, &ConversionPanel::showBaseAreaToggled);
     // Die Wahl gilt für alle markierten Bilder; der MainWindow trägt sie ein
     connect(filmType_, &QComboBox::activated, this,
@@ -515,6 +527,11 @@ void ConversionPanel::bindList(const model::EditList& l)
     autoBase_->setChecked(base != nullptr && !manualBase);
     pickBase_->setChecked(!autoBase_->isChecked() && (manualBase || pickActive_));
     convert_->setChecked(conv != nullptr && conv->enabled && conv->params.get<bool>(key::on).value_or(false));
+    {
+        const QSignalBlocker block(grayscale_);
+        const model::EditEntry* gray = get(steps::id::grayscale);
+        grayscale_->setChecked(gray != nullptr && gray->enabled);
+    }
     // Der Filmtyp hängt auch vom Rollen-Standard ab und kommt über setFilm
 }
 
@@ -530,6 +547,7 @@ void ConversionPanel::setFilm(model::FilmType film)
         b->setEnabled(chosen && !busy(b->objectName()));
     }
     profiles_->setEnabled(negative);
+    grayscale_->setVisible(film == model::FilmType::BwNegative);
     for (QWidget* w : baseControls_) {
         w->setEnabled(negative && !busy(w->objectName()));
     }

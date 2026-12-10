@@ -20,6 +20,40 @@
 namespace autoneg::ui {
 namespace {
 
+// Fehler 10.12.2026: Messbereich und Messrechteck der Basis liegen im ungedrehten Scan
+// (Analysebild), die Fläche zeigt das Bild in seiner Lage. Abbildung wie WarpBuilder::orient:
+// erst spiegeln, dann q-mal 90° im Uhrzeigersinn; Bild und Rechteck müssen übereinstimmen.
+TEST(BaseAreaOrientation, M11_RectAndImageFollowOrientation)
+{
+    QImage src(4, 2, QImage::Format_ARGB32);
+    src.fill(Qt::transparent);
+    src.setPixel(0, 0, qRgba(255, 0, 0, 255)); // Pixel oben links
+    const model::NormRect px{0.0, 0.0, 0.25, 0.5};
+    for (int q = 0; q < 4; ++q) {
+        for (const bool fh : {false, true}) {
+            for (const bool fv : {false, true}) {
+                SCOPED_TRACE(QStringLiteral("q=%1 fh=%2 fv=%3").arg(q).arg(fh).arg(fv).toStdString());
+                const QImage img = orientImage(src, q, fh, fv);
+                ASSERT_EQ(img.size(), q % 2 == 1 ? QSize(2, 4) : QSize(4, 2));
+                const model::NormRect r = orientRect(px, q, fh, fv);
+                // das markierte Pixel liegt genau im abgebildeten Rechteck
+                const int x = static_cast<int>(std::lround((r.x + r.w / 2) * img.width() - 0.5));
+                const int y = static_cast<int>(std::lround((r.y + r.h / 2) * img.height() - 0.5));
+                EXPECT_EQ(qRed(img.pixel(x, y)), 255);
+                const model::NormRect back = unorientRect(r, q, fh, fv);
+                EXPECT_NEAR(back.x, px.x, 1e-12);
+                EXPECT_NEAR(back.y, px.y, 1e-12);
+                EXPECT_NEAR(back.w, px.w, 1e-12);
+                EXPECT_NEAR(back.h, px.h, 1e-12);
+            }
+        }
+    }
+    // 90° im Uhrzeigersinn: oben links wandert nach oben rechts
+    const model::NormRect r = orientRect(px, 1, false, false);
+    EXPECT_NEAR(r.x, 0.5, 1e-12);
+    EXPECT_NEAR(r.y, 0.0, 1e-12);
+}
+
 void setEnv(const char* name, const char* value)
 {
 #if defined(_WIN32)

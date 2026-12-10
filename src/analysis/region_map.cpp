@@ -25,8 +25,19 @@ RegionClass RegionMap::at(int x, int y) const
 
 RegionClass RegionMap::classOf(model::NormPoint p) const
 {
-    const base::Point2 q = detail::sourceToDeskew({p.x * w_, p.y * h_}, skewDeg_, w_, h_);
+    const base::Point2 q = toDeskewed(p);
     return at(static_cast<int>(std::floor(q.x)), static_cast<int>(std::floor(q.y)));
+}
+
+base::Point2 RegionMap::toDeskewed(model::NormPoint p) const
+{
+    return detail::sourceToDeskew({p.x * w_, p.y * h_}, skewDeg_, w_, h_);
+}
+
+model::NormPoint RegionMap::toSource(base::Point2 q) const
+{
+    const base::Point2 p = detail::deskewToSource(q, skewDeg_, w_, h_);
+    return {p.x / std::max(w_, 1), p.y / std::max(h_, 1)};
 }
 
 std::vector<double> RegionMap::shares() const

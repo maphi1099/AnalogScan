@@ -2,6 +2,7 @@
 
 #include "analysis/tone.hpp"
 #include "steps/other_steps.hpp"
+#include "steps/pointwise_steps.hpp"
 #include "steps/step_ids.hpp"
 
 #include <algorithm>
@@ -185,7 +186,21 @@ AnalysisFunctions::standard(ports::IVision& vision,
     f.measureRect = [](const image::ImageBuffer& img, const model::NormRect& r) {
         return analysis::BaseMeter{}.measureRect(img, r);
     };
+    f.findZone = [](const image::ImageBuffer& img, const analysis::RegionMap& m, const model::NormRect& frame,
+                    analysis::BaseArea a) { return analysis::findBaseZone(m, frame, a, &img); };
+    f.measureZone = [](const image::ImageBuffer& img, const analysis::RegionMap& m, const model::NormRect& z) {
+        return analysis::BaseMeter{}.measureZone(img, m, z);
+    };
     return f;
+}
+
+std::optional<AnalysisService::BaseOverlay> AnalysisService::baseOverlay(const model::FrameId& f) const
+{
+    const auto it = overlays_->find(f);
+    if (it == overlays_->end()) {
+        return std::nullopt;
+    }
+    return it->second;
 }
 
 model::EditList SetAutomaticEntriesCommand::apply(const model::EditList& l, const CommandContext& c) const
@@ -255,6 +270,53 @@ void AnalysisCache::putDetection(const model::FrameId& f, model::FilmType film,
 }
 
 namespace {
+
+/// S/W-Negativ: Analysebild wie in der Pipeline zu Grau gemischt (autoneg.bwmix vor der
+/// Basiskorrektur). Basis und Tonwertgrenzen müssen auf diesem Bild gemessen werden; je Kanal
+/// auf dem farbigen Scan gemessen, würde die Basiskorrektur das graue Bild wieder einfärben
+/// (LF-KON-03, K-M3-14). Gewichte aus dem Eintrag des Bilds, sonst die Standardgewichte.
+base::Expected<image::ImageBuffer> grayMixed(const image::ImageBuffer& img, const model::EditList& current)
+{
+    base::Vec3 w = steps::bwLuminanceWeights;
+    if (const model::EditEntry* e = current.get(steps::stepId(id::bwmix)); e != nullptr && e->enabled) {
+        w = e->params.get<base::Vec3>(key::weights).value_or(w);
+    }
+    const double sum = w.x + w.y + w.z;
+    if (std::abs(sum) > 1e-9) {
+        w = {w.x / sum, w.y / sum, w.z / sum};
+    }
+    const auto& spec = img.spec();
+    const auto v = img.host();
+    const auto ch = static_cast<std::size_t>(spec.channels);
+    if (ch < 3 || v.empty()) {
+        return image::ImageBuffer::fromFloats(spec, std::vector<float>(v.begin(), v.end()));
+    }
+    std::vector<float> out(v.size());
+    for (std::size_t i = 0; i + ch <= v.size(); i += ch) {
+        const auto g = static_cast<float>(w.x * v[i] + w.y * v[i + 1] + w.z * v[i + 2]);
+        out[i] = g;
+        out[i + 1] = g;
+        out[i + 2] = g;
+        for (std::size_t c = 3; c < ch; ++c) {
+            out[i + c] = v[i + c];
+        }
+    }
+    return image::ImageBuffer::fromFloats(spec, out);
+}
+
+/// Herkunft einer automatisch gemessenen Basis (Parameter source des Eintrags).
+std::string sourceOf(analysis::BaseArea a)
+{
+    switch (a) {
+    case analysis::BaseArea::Perforation:
+        return "perforation";
+    case analysis::BaseArea::BetweenFrames:
+        return "betweenFrames";
+    case analysis::BaseArea::Rebate:
+        break;
+    }
+    return "rebate";
+}
 
 /// Analysebild aus dem Zwischenspeicher, sonst dekodiert und dort abgelegt.
 base::Expected<std::shared_ptr<const image::ImageBuffer>>
@@ -328,11 +390,12 @@ JobHandle AnalysisService::run(const model::Frame& f, std::shared_ptr<const mode
     {
     public:
         DetectJob(model::Frame f, std::shared_ptr<const model::Roll> roll, model::FilmType film,
-                  unsigned parts, model::EditList current, analysis::FrameHint hint, FilmProfile profile, Report report,
-                  AnalysisFunctions fns, std::shared_ptr<AnalysisCache> cache, CommandBus& bus,
-                  UiDispatcher ui)
+                  unsigned parts, model::EditList current, analysis::FrameHint hint, analysis::BaseArea area,
+                  FilmProfile profile, Report report, AnalysisFunctions fns, std::shared_ptr<AnalysisCache> cache,
+                  std::shared_ptr<std::map<model::FrameId, BaseOverlay>> overlays, CommandBus& bus, UiDispatcher ui)
             : f_(std::move(f))
             , hint_(hint)
+            , area_(area)
             , profile_(std::move(profile))
             , report_(std::move(report))
             , roll_(std::move(roll))
@@ -341,10 +404,79 @@ JobHandle AnalysisService::run(const model::Frame& f, std::shared_ptr<const mode
             , current_(std::move(current))
             , fns_(std::move(fns))
             , cache_(std::move(cache))
+            , overlays_(std::move(overlays))
             , bus_(bus)
             , ui_(std::move(ui))
         {}
         std::string name() const override { return "Bildfeld erkennen"; }
+
+        /// Steg-Messung passt zum Filmrand neben der Perforation (sonst zum ganzen Filmrand): je
+        /// Kanal höchstens 15 % Abweichung. Ohne Vergleich gilt sie.
+        [[nodiscard]] bool plausibleSteg(const image::ImageBuffer& img, const analysis::FrameDetection& d,
+                                         const analysis::BaseMeasurement& steg) const
+        {
+            std::optional<analysis::BaseMeasurement> ref;
+            if (const auto zone = fns_.findZone(img, d.regions, d.frame, analysis::BaseArea::Perforation)) {
+                if (auto m = fns_.measureZone(img, d.regions, *zone)) {
+                    ref = std::move(*m);
+                }
+            }
+            if (!ref && fns_.measureBase) {
+                if (auto m = fns_.measureBase(img, d.regions)) {
+                    ref = std::move(*m);
+                }
+            }
+            if (!ref) {
+                return true;
+            }
+            const auto close = [](double a, double b) { return std::abs(a - b) <= 0.15 * std::max(b, 1e-6); };
+            return close(steg.transmission.x, ref->transmission.x) && close(steg.transmission.y, ref->transmission.y) &&
+                   close(steg.transmission.z, ref->transmission.z);
+        }
+
+        /// Auto-Basis im gewählten Bereich; fehlt er: der andere, dann der ganze Filmrand
+        /// (LF-BAS-01, Wunsch 10.12.2026). Meldet, wo tatsächlich gemessen wurde.
+        base::Expected<analysis::BaseMeasurement> measureBase(const image::ImageBuffer& img,
+                                                              const analysis::FrameDetection& d,
+                                                              analysis::BaseArea& used,
+                                                              std::vector<std::string>& hints) const
+        {
+            if (fns_.findZone && fns_.measureZone) {
+                const analysis::BaseArea other = area_ == analysis::BaseArea::Perforation
+                                                     ? analysis::BaseArea::BetweenFrames
+                                                     : analysis::BaseArea::Perforation;
+                for (const analysis::BaseArea a : {area_, other}) {
+                    if (a == analysis::BaseArea::Rebate) {
+                        continue;
+                    }
+                    const auto zone = fns_.findZone(img, d.regions, d.frame, a);
+                    if (!zone) {
+                        continue;
+                    }
+                    auto m = fns_.measureZone(img, d.regions, *zone);
+                    if (!m) {
+                        continue;
+                    }
+                    if (a == analysis::BaseArea::BetweenFrames && !plausibleSteg(img, d, *m)) {
+                        // überlappende Bilder: kein unbelichteter Steg, der Streifen liegt im Nachbarbild
+                        hints.emplace_back("Steg zwischen den Bildern weicht vom Filmrand ab (Bilder überlappen?), Steg nicht verwendet");
+                        continue;
+                    }
+                    if (a != area_) {
+                        hints.emplace_back(a == analysis::BaseArea::Perforation
+                                               ? "Kein Steg zwischen den Bildern, Basis neben der Perforation gemessen"
+                                               : "Kein Filmrand neben der Perforation, Basis auf dem Steg gemessen");
+                    }
+                    used = a;
+                    return m;
+                }
+                if (area_ != analysis::BaseArea::Rebate) {
+                    hints.emplace_back("Gewählter Messbereich nicht gefunden, Basis im ganzen Filmrand gemessen");
+                }
+            }
+            used = analysis::BaseArea::Rebate;
+            return fns_.measureBase(img, d.regions);
+        }
         base::Expected<void> run(JobContext& c) override
         {
             const model::FilmType film = film_;
@@ -357,6 +489,16 @@ JobHandle AnalysisService::run(const model::Frame& f, std::shared_ptr<const mode
                 return std::unexpected(shared.error());
             }
             const image::ImageBuffer* img = shared->get();
+            // S/W: Basis und Tonwerte auf dem gemischten Bild (Erkennung auf dem Scan)
+            std::optional<image::ImageBuffer> gray;
+            if (film == model::FilmType::BwNegative && (parts_ & (Base | Levels)) != 0) {
+                auto g = grayMixed(*img, current_);
+                if (!g) {
+                    return std::unexpected(g.error());
+                }
+                gray = std::move(*g);
+            }
+            const image::ImageBuffer& measured = gray ? *gray : *img;
             if (c.cancel.cancelled()) {
                 return base::makeError(base::ErrorCode::Cancelled, "abgebrochen");
             }
@@ -371,6 +513,7 @@ JobHandle AnalysisService::run(const model::Frame& f, std::shared_ptr<const mode
             }
             std::vector<model::EditEntry> entries;
             std::vector<std::string> hints;
+            std::optional<BaseOverlay> overlay;
             // Zuschnitt 1 % innerhalb der Bildfeldkanten: kein Filmrand und kein Nachbarbild im Bild
             const model::NormRect& r = d->frame;
             const model::NormRect crop{r.x + 0.01 * r.w, r.y + 0.01 * r.h, 0.98 * r.w, 0.98 * r.h};
@@ -392,11 +535,14 @@ JobHandle AnalysisService::run(const model::Frame& f, std::shared_ptr<const mode
                     }
                 }
                 if (!base) {
-                    auto b = fns_.measureBase(*img, d->regions);
+                    analysis::BaseArea used = analysis::BaseArea::Rebate;
+                    auto b = measureBase(measured, *d, used, hints);
+                    std::string source = sourceOf(used);
                     if (!b) {
                         // ohne Filmrand: Basis aus den hellsten Stellen des Negativs (LF-BAS-05 c)
-                        b = analysis::BaseEstimator{}.estimate(*img);
+                        b = analysis::BaseEstimator{}.estimate(measured);
                         hints.emplace_back("Kein Filmrand gefunden, Basis aus dem Bild geschätzt");
+                        source = "estimate";
                     }
                     if (b) {
                         base = b->transmission;
@@ -404,11 +550,17 @@ JobHandle AnalysisService::run(const model::Frame& f, std::shared_ptr<const mode
                             hints.emplace_back("Filmrand ungleichmäßig (Fehlfarben), Basis prüfen");
                         }
                         if ((parts_ & Base) != 0) {
-                            model::ParamSet p = model::ParamSet{}.with(key::base, b->transmission);
-                            if (!d->regions.rebate().empty()) {
-                                p = p.with(key::area, d->regions.rebate().front()); // Messbereich
+                            model::ParamSet p =
+                                model::ParamSet{}.with(key::base, b->transmission).with(key::source, source);
+                            model::NormRect area = b->area;
+                            if (area.w <= 0.0 && !d->regions.rebate().empty()) {
+                                area = d->regions.rebate().front();
+                            }
+                            if (area.w > 0.0) {
+                                p = p.with(key::area, area); // Messbereich
                             }
                             entries.push_back(automatic(id::filmbase, std::move(p)));
+                            overlay = BaseOverlay{area, std::move(b->mask)};
                         }
                     }
                 }
@@ -422,7 +574,7 @@ JobHandle AnalysisService::run(const model::Frame& f, std::shared_ptr<const mode
                     // Film-Farbprofil: „Unbearbeitet“ misst nichts, sonst gemeinsame Grenzen
                     if (profile_.kind == FilmProfile::Kind::Unprocessed) {
                         entries.push_back(automatic(id::densityrange, profile_.params({0, 0, 0}, {1, 1, 1})));
-                    } else if (auto levels = negativeLevels(*img, area, *base)) {
+                    } else if (auto levels = negativeLevels(measured, area, *base)) {
                         entries.push_back(
                             automatic(id::densityrange, profile_.params(levels->dMin, levels->dMax)));
                     }
@@ -432,11 +584,19 @@ JobHandle AnalysisService::run(const model::Frame& f, std::shared_ptr<const mode
                 // "auto": aus der Autokonvertierung, nicht vom Schalter Konvertieren
                 entries.push_back(automatic(
                     id::convert, model::ParamSet{}.with(key::on, true).with(key::automatic, parts_ == All)));
+                if (film == model::FilmType::BwNegative) {
+                    // Häkchen „Ergebnis in Graustufen“: nimmt Restfarbe aus dem Ergebnis (Wunsch 10.12.2026)
+                    entries.push_back(automatic(id::grayscale, model::ParamSet{}));
+                }
             }
             c.progress(1, 1);
             // Ergebnis im UI-Thread über den CommandBus eintragen
             ui_([&bus = bus_, id = f_.id, roll = roll_, entries = std::move(entries), report = report_,
-                 r = FrameReport{d->quality, d->notes, std::move(hints)}] {
+                 r = FrameReport{d->quality, d->notes, std::move(hints)}, overlays = overlays_,
+                 overlay = std::move(overlay)] {
+                if (overlay) {
+                    (*overlays)[id] = *overlay;
+                }
                 const std::vector<model::FrameId> target{id};
                 bus.execute(SetAutomaticEntriesCommand(entries), target, roll ? *roll : model::Roll{});
                 if (report) {
@@ -449,6 +609,7 @@ JobHandle AnalysisService::run(const model::Frame& f, std::shared_ptr<const mode
     private:
         model::Frame f_;
         analysis::FrameHint hint_;
+        analysis::BaseArea area_;
         FilmProfile profile_;
         Report report_;
         std::shared_ptr<const model::Roll> roll_;
@@ -457,28 +618,33 @@ JobHandle AnalysisService::run(const model::Frame& f, std::shared_ptr<const mode
         model::EditList current_;
         AnalysisFunctions fns_;
         std::shared_ptr<AnalysisCache> cache_;
+        std::shared_ptr<std::map<model::FrameId, BaseOverlay>> overlays_;
         CommandBus& bus_;
         UiDispatcher ui_;
     };
-    return jobs_.submit(std::make_unique<DetectJob>(f, std::move(roll), film, parts, std::move(current),
-                                                    hint_, profile_, report_, fns_, cache_, bus_, ui_),
+    return jobs_.submit(std::make_unique<DetectJob>(f, std::move(roll), film, parts, std::move(current), hint_,
+                                                    baseArea_, profile_, report_, fns_, cache_, overlays_, bus_, ui_),
                         ports::Priority::Batch);
 }
 
 JobHandle AnalysisService::measureBase(const model::Frame& f, std::shared_ptr<const model::Roll> roll,
-                                       model::NormRect rect)
+                                       model::NormRect rect, model::FilmType film, model::EditList current)
 {
     class MeasureJob final : public Job
     {
     public:
         MeasureJob(model::Frame f, std::shared_ptr<const model::Roll> roll, model::NormRect rect,
-                   AnalysisFunctions fns, std::shared_ptr<AnalysisCache> cache, CommandBus& bus,
-                   UiDispatcher ui)
+                   model::FilmType film, model::EditList current, AnalysisFunctions fns,
+                   std::shared_ptr<AnalysisCache> cache, std::shared_ptr<std::map<model::FrameId, BaseOverlay>> overlays,
+                   CommandBus& bus, UiDispatcher ui)
             : f_(std::move(f))
             , roll_(std::move(roll))
             , rect_(rect)
+            , film_(film)
+            , current_(std::move(current))
             , fns_(std::move(fns))
             , cache_(std::move(cache))
+            , overlays_(std::move(overlays))
             , bus_(bus)
             , ui_(std::move(ui))
         {}
@@ -492,7 +658,16 @@ JobHandle AnalysisService::measureBase(const model::Frame& f, std::shared_ptr<co
             if (!img) {
                 return std::unexpected(img.error());
             }
-            auto b = fns_.measureRect(**img, rect_);
+            // S/W: wie die Automatik auf dem gemischten Bild messen (LF-KON-03)
+            std::optional<image::ImageBuffer> gray;
+            if (film_ == model::FilmType::BwNegative) {
+                auto g = grayMixed(**img, current_);
+                if (!g) {
+                    return std::unexpected(g.error());
+                }
+                gray = std::move(*g);
+            }
+            auto b = fns_.measureRect(gray ? *gray : **img, rect_);
             if (!b) {
                 return std::unexpected(b.error());
             }
@@ -503,7 +678,9 @@ JobHandle AnalysisService::measureBase(const model::Frame& f, std::shared_ptr<co
                            .with(key::base, b->transmission)
                            .with(key::source, std::string("manual"))
                            .with(key::area, rect_); // Messbereich
-            ui_([&bus = bus_, id = f_.id, roll = roll_, e = std::move(e)] {
+            ui_([&bus = bus_, id = f_.id, roll = roll_, e = std::move(e), overlays = overlays_,
+                 overlay = BaseOverlay{rect_, std::move(b->mask)}] {
+                (*overlays)[id] = overlay;
                 const std::vector<model::FrameId> target{id};
                 bus.execute(SetEntryCommand(e), target, roll ? *roll : model::Roll{});
             });
@@ -514,12 +691,16 @@ JobHandle AnalysisService::measureBase(const model::Frame& f, std::shared_ptr<co
         model::Frame f_;
         std::shared_ptr<const model::Roll> roll_;
         model::NormRect rect_;
+        model::FilmType film_;
+        model::EditList current_;
         AnalysisFunctions fns_;
         std::shared_ptr<AnalysisCache> cache_;
+        std::shared_ptr<std::map<model::FrameId, BaseOverlay>> overlays_;
         CommandBus& bus_;
         UiDispatcher ui_;
     };
-    return jobs_.submit(std::make_unique<MeasureJob>(f, std::move(roll), rect, fns_, cache_, bus_, ui_),
+    return jobs_.submit(std::make_unique<MeasureJob>(f, std::move(roll), rect, film, std::move(current), fns_, cache_,
+                                                     overlays_, bus_, ui_),
                         ports::Priority::Interactive);
 }
 

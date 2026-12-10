@@ -819,3 +819,274 @@ TEST(AnalysisServiceTest, M10_NeutralLevelsBalanceChannels)
 
 } // namespace
 } // namespace autoneg::application
+
+namespace autoneg::application {
+namespace {
+
+/// Umgebung für die Konvertier-Automatik mit einem farbstichigen Scan (Kanäle verschieden hell).
+struct ConvertFixture
+{
+    steps::FlatFieldCache flat;
+    pipeline::StepRegistry registry;
+    NullRepository repo;
+    PersistenceQueue queue{repo};
+    std::unique_ptr<CommandBus> bus;
+    mocks::FakeTaskExecutor executor{2};
+    JobScheduler jobs{executor};
+    std::deque<std::function<void()>> uiQueue;
+    std::mutex mutex;
+    AnalysisFunctions fns;
+
+    ConvertFixture()
+    {
+        EXPECT_TRUE(steps::registerStandardSteps(registry, flat).has_value());
+        bus = std::make_unique<CommandBus>(registry, queue);
+        fns.image = [](const model::Frame&) {
+            // Rot hell, Blau dunkel (Farbstich durch Filmbasis bzw. Licht), mit Verlauf
+            std::vector<float> v(64 * 64 * 3);
+            for (std::size_t i = 0; i < 64 * 64; ++i) {
+                const float t = 0.2F + 0.6F * static_cast<float>(i % 64) / 63.0F;
+                v[i * 3] = 0.7F * t;
+                v[i * 3 + 1] = 0.4F * t;
+                v[i * 3 + 2] = 0.2F * t;
+            }
+            return image::ImageBuffer::fromFloats(
+                {64, 64, 3, image::PixelFormat::F32, image::ColorSpace::WorkingLinear}, v);
+        };
+        fns.detect = [](const image::ImageBuffer&, model::FilmType,
+                        const analysis::FrameHint&) -> base::Expected<analysis::FrameDetection> {
+            analysis::FrameDetection d;
+            d.frame = {0.0, 0.0, 1.0, 1.0};
+            return d;
+        };
+        // Basis = hellste Stelle je Kanal des übergebenen Bilds (die Messung sieht, was sie bekommt)
+        fns.measureBase = [](const image::ImageBuffer& img,
+                             const analysis::RegionMap&) -> base::Expected<analysis::BaseMeasurement> {
+            return brightest(img);
+        };
+        fns.measureRect = [](const image::ImageBuffer& img,
+                             const model::NormRect&) -> base::Expected<analysis::BaseMeasurement> {
+            return brightest(img);
+        };
+    }
+    static analysis::BaseMeasurement brightest(const image::ImageBuffer& img)
+    {
+        analysis::BaseMeasurement m;
+        const auto v = img.host();
+        std::array<float, 3> hi{};
+        for (std::size_t i = 0; i < v.size(); ++i) {
+            hi[i % 3] = std::max(hi[i % 3], v[i]);
+        }
+        m.transmission = {hi[0], hi[1], hi[2]};
+        return m;
+    }
+    UiDispatcher ui()
+    {
+        return [this](std::function<void()> f) {
+            const std::scoped_lock lock(mutex);
+            uiQueue.push_back(std::move(f));
+        };
+    }
+    void drain()
+    {
+        const std::scoped_lock lock(mutex);
+        for (auto& task : uiQueue) {
+            task();
+        }
+        uiQueue.clear();
+    }
+};
+
+// LF-KON-03 (Fehler 10.12.2026): S/W-Negativ mit farbigem Scan. Basis und Tonwertgrenzen
+// werden auf dem zu Grau gemischten Bild gemessen, sonst färbt die Basiskorrektur das Bild
+// nach der Kanalmischung wieder ein.
+TEST(AnalysisServiceTest, M11_BwMeasuresOnGrayMix)
+{
+    ConvertFixture fx;
+    AnalysisService service(fx.jobs, *fx.bus, fx.ui(), fx.fns);
+    auto roll = std::make_shared<model::Roll>();
+    roll->filmType = model::FilmType::BwNegative;
+    const model::Frame f1 = frame(1);
+    fx.bus->open(f1, {});
+    ASSERT_TRUE(service.autoConvert(f1, roll, roll->filmType, fx.bus->history(f1.id).current()).wait());
+    fx.drain();
+    const model::EditList l = fx.bus->history(f1.id).current();
+    const model::EditEntry* base = l.get(StepId("autoneg.filmbase"));
+    ASSERT_NE(base, nullptr);
+    const auto b = base->params.get<base::Vec3>("base").value();
+    EXPECT_NEAR(b.x, b.y, 1e-6);
+    EXPECT_NEAR(b.x, b.z, 1e-6);
+    const model::EditEntry* levels = l.get(StepId("autoneg.densityrange"));
+    ASSERT_NE(levels, nullptr);
+    const auto lo = levels->params.get<base::Vec3>("dMin").value();
+    const auto hi = levels->params.get<base::Vec3>("dMax").value();
+    EXPECT_NEAR(lo.x, lo.z, 1e-6);
+    EXPECT_NEAR(hi.x, hi.z, 1e-6);
+
+    // manuell gemessene Basis ebenso
+    ASSERT_TRUE(service.measureBase(f1, roll, {0.0, 0.0, 1.0, 1.0}, roll->filmType, l).wait());
+    fx.drain();
+    const model::EditEntry* manual = fx.bus->history(f1.id).current().get(StepId("autoneg.filmbase"));
+    ASSERT_NE(manual, nullptr);
+    EXPECT_EQ(manual->params.get<std::string>("source").value_or(""), "manual");
+    const auto manualBase = manual->params.get<base::Vec3>("base").value();
+    EXPECT_NEAR(manualBase.x, manualBase.y, 1e-6);
+    EXPECT_NEAR(manualBase.x, manualBase.z, 1e-6);
+}
+
+// Nachfrage 10.12.2026: Die S/W-Mischung darf die Farbkorrektur je Kanal beim Farbnegativ nicht
+// berühren: Basis und Tonwertgrenzen bleiben je Kanal verschieden, kein Graustufen-Eintrag,
+// auch die manuelle Messung bleibt farbig.
+TEST(AnalysisServiceTest, M11_ColorKeepsPerChannelCorrection)
+{
+    ConvertFixture fx;
+    AnalysisService service(fx.jobs, *fx.bus, fx.ui(), fx.fns);
+    auto roll = std::make_shared<model::Roll>();
+    roll->filmType = model::FilmType::ColorNegative;
+    const model::Frame f1 = frame(1);
+    fx.bus->open(f1, {});
+    ASSERT_TRUE(service.autoConvert(f1, roll, roll->filmType, fx.bus->history(f1.id).current()).wait());
+    fx.drain();
+    const model::EditList l = fx.bus->history(f1.id).current();
+    const auto b = l.get(StepId("autoneg.filmbase"))->params.get<base::Vec3>("base").value();
+    EXPECT_NEAR(b.x, 0.7 * 0.8, 1e-5); // hellste Stelle je Kanal unverändert
+    EXPECT_NEAR(b.z, 0.2 * 0.8, 1e-5);
+    const auto lo = l.get(StepId("autoneg.densityrange"))->params.get<base::Vec3>("dMin").value();
+    const auto hi = l.get(StepId("autoneg.densityrange"))->params.get<base::Vec3>("dMax").value();
+    EXPECT_LT(lo.x, hi.x);
+    EXPECT_LT(lo.z, hi.z);
+    EXPECT_EQ(l.get(StepId("autoneg.grayscale")), nullptr);
+    ASSERT_TRUE(service.measureBase(f1, roll, {0.0, 0.0, 1.0, 1.0}, roll->filmType, l).wait());
+    fx.drain();
+    const model::EditEntry* manual = fx.bus->history(f1.id).current().get(StepId("autoneg.filmbase"));
+    ASSERT_NE(manual, nullptr);
+    const auto manualBase = manual->params.get<base::Vec3>("base").value();
+    EXPECT_NEAR(manualBase.x, 0.7 * 0.8, 1e-5);
+    EXPECT_NEAR(manualBase.z, 0.2 * 0.8, 1e-5);
+}
+
+// Wunsch 10.12.2026: Konvertieren und Autokonvertierung setzen bei S/W das Häkchen
+// „Ergebnis in Graustufen“ (autoneg.grayscale), bei Farbe nicht; ein manuell entferntes
+// Häkchen setzt die Automatik beim nächsten Konvertieren wieder (wie die übrigen Einträge).
+TEST(AnalysisServiceTest, M11_ConvertSetsGrayscaleForBw)
+{
+    ConvertFixture fx;
+    AnalysisService service(fx.jobs, *fx.bus, fx.ui(), fx.fns);
+    auto roll = std::make_shared<model::Roll>();
+    const model::Frame f1 = frame(1);
+    const model::Frame f2 = frame(2);
+    fx.bus->open(f1, {});
+    fx.bus->open(f2, {});
+    roll->filmType = model::FilmType::BwNegative;
+    ASSERT_TRUE(service.convert(f1, roll, roll->filmType, fx.bus->history(f1.id).current()).wait());
+    roll->filmType = model::FilmType::ColorNegative;
+    ASSERT_TRUE(service.autoConvert(f2, roll, roll->filmType, fx.bus->history(f2.id).current()).wait());
+    fx.drain();
+    EXPECT_NE(fx.bus->history(f1.id).current().get(StepId("autoneg.grayscale")), nullptr);
+    EXPECT_EQ(fx.bus->history(f2.id).current().get(StepId("autoneg.grayscale")), nullptr);
+}
+
+// LF-BAS-01/-03 (Wunsch 10.12.2026): gewählter Messbereich; fehlt er, der andere, dann der ganze
+// Filmrand, jeweils mit Hinweis. Messbereich und Pixel stehen für die Anzeige bereit.
+TEST(AnalysisServiceTest, M11_BaseAreaChoiceWithFallback)
+{
+    ConvertFixture fx;
+    std::vector<model::NormRect> zones;
+    fx.fns.findZone = [](const image::ImageBuffer&, const analysis::RegionMap&, const model::NormRect&,
+                         analysis::BaseArea a) -> std::optional<model::NormRect> {
+        if (a == analysis::BaseArea::BetweenFrames) {
+            return std::nullopt; // kein Steg im Scan
+        }
+        return model::NormRect{0.1, 0.0, 0.8, 0.05};
+    };
+    fx.fns.measureZone = [&zones](const image::ImageBuffer&, const analysis::RegionMap&,
+                                  const model::NormRect& z) -> base::Expected<analysis::BaseMeasurement> {
+        zones.push_back(z);
+        analysis::BaseMeasurement m;
+        m.transmission = {0.8, 0.5, 0.3};
+        m.area = z;
+        m.mask.width = 2;
+        m.mask.height = 1;
+        m.mask.labels = {analysis::BaseMask::Used, analysis::BaseMask::Rejected};
+        return m;
+    };
+    AnalysisService service(fx.jobs, *fx.bus, fx.ui(), fx.fns);
+    service.setBaseArea(analysis::BaseArea::BetweenFrames);
+    std::vector<std::string> hints;
+    service.setReport([&hints](const model::FrameId&, AnalysisService::FrameReport r) { hints = r.hints; });
+    auto roll = std::make_shared<model::Roll>();
+    roll->filmType = model::FilmType::ColorNegative;
+    const model::Frame f1 = frame(1);
+    fx.bus->open(f1, {});
+    ASSERT_TRUE(service.autoBase(f1, roll, roll->filmType, fx.bus->history(f1.id).current()).wait());
+    fx.drain();
+    ASSERT_EQ(zones.size(), 1U);
+    const model::EditEntry* e = fx.bus->history(f1.id).current().get(StepId("autoneg.filmbase"));
+    ASSERT_NE(e, nullptr);
+    EXPECT_EQ(e->params.get<model::NormRect>("area").value(), zones.front());
+    EXPECT_EQ(e->params.get<std::string>("source").value_or(""), "perforation");
+    ASSERT_FALSE(hints.empty());
+    const auto overlay = service.baseOverlay(f1.id);
+    ASSERT_TRUE(overlay.has_value());
+    EXPECT_EQ(overlay->area, zones.front());
+    EXPECT_EQ(overlay->mask.labels.size(), 2U);
+}
+
+// Echte Scans (103MSDCF MAT05202, 10.12.2026): überlappen sich die Bilder, gibt es keinen
+// unbelichteten Steg; der gefundene Streifen liegt im Nachbarbild. Weicht die Steg-Messung je
+// Kanal mehr als 15 % vom Filmrand neben der Perforation ab, gilt sie nicht: Basis von dort,
+// mit Hinweis.
+TEST(AnalysisServiceTest, M11_ImplausibleStegFallsBackToPerforation)
+{
+    ConvertFixture fx;
+    const model::NormRect steg{0.0, 0.1, 0.05, 0.8};
+    const model::NormRect perf{0.1, 0.0, 0.8, 0.05};
+    fx.fns.findZone = [&](const image::ImageBuffer&, const analysis::RegionMap&, const model::NormRect&,
+                          analysis::BaseArea a) -> std::optional<model::NormRect> {
+        return a == analysis::BaseArea::BetweenFrames ? steg : perf;
+    };
+    fx.fns.measureZone = [&](const image::ImageBuffer&, const analysis::RegionMap&,
+                             const model::NormRect& z) -> base::Expected<analysis::BaseMeasurement> {
+        analysis::BaseMeasurement m;
+        // Steg im Nachbarbild: im Blaukanal viel dichter
+        m.transmission = z == steg ? base::Vec3{0.13, 0.10, 0.02} : base::Vec3{0.13, 0.10, 0.065};
+        m.area = z;
+        return m;
+    };
+    AnalysisService service(fx.jobs, *fx.bus, fx.ui(), fx.fns);
+    service.setBaseArea(analysis::BaseArea::BetweenFrames);
+    std::vector<std::string> hints;
+    service.setReport([&hints](const model::FrameId&, AnalysisService::FrameReport r) { hints = r.hints; });
+    auto roll = std::make_shared<model::Roll>();
+    roll->filmType = model::FilmType::ColorNegative;
+    const model::Frame f1 = frame(1);
+    fx.bus->open(f1, {});
+    ASSERT_TRUE(service.autoBase(f1, roll, roll->filmType, fx.bus->history(f1.id).current()).wait());
+    fx.drain();
+    const model::EditEntry* e = fx.bus->history(f1.id).current().get(StepId("autoneg.filmbase"));
+    ASSERT_NE(e, nullptr);
+    EXPECT_NEAR(e->params.get<base::Vec3>("base").value().z, 0.065, 1e-9);
+    EXPECT_EQ(e->params.get<model::NormRect>("area").value(), perf);
+    EXPECT_EQ(e->params.get<std::string>("source").value_or(""), "perforation");
+    ASSERT_FALSE(hints.empty());
+
+    // passt der Steg, bleibt er
+    fx.fns.measureZone = [&](const image::ImageBuffer&, const analysis::RegionMap&,
+                             const model::NormRect& z) -> base::Expected<analysis::BaseMeasurement> {
+        analysis::BaseMeasurement m;
+        m.transmission = z == steg ? base::Vec3{0.135, 0.10, 0.062} : base::Vec3{0.13, 0.10, 0.065};
+        m.area = z;
+        return m;
+    };
+    AnalysisService service2(fx.jobs, *fx.bus, fx.ui(), fx.fns);
+    service2.setBaseArea(analysis::BaseArea::BetweenFrames);
+    fx.bus->execute(RemoveEntryCommand(StepId("autoneg.filmbase")), std::vector{f1.id}, *roll);
+    ASSERT_TRUE(service2.autoBase(f1, roll, roll->filmType, fx.bus->history(f1.id).current()).wait());
+    fx.drain();
+    const model::EditEntry* e2 = fx.bus->history(f1.id).current().get(StepId("autoneg.filmbase"));
+    ASSERT_NE(e2, nullptr);
+    EXPECT_EQ(e2->params.get<std::string>("source").value_or(""), "betweenFrames");
+}
+
+} // namespace
+} // namespace autoneg::application

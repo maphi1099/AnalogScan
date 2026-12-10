@@ -18,6 +18,10 @@ namespace autoneg::steps {
 /// Danach wirken alle Stufen auf v.
 inline constexpr double densityOutputRange = 2.0;
 
+/// Luminanzgewichte Rec. 2020 (R, G, B): Standard der S/W-Kanalmischung (autoneg.bwmix) und des
+/// Graustufen-Ergebnisses (autoneg.grayscale); die Analyse mischt S/W-Negative ebenso.
+inline constexpr base::Vec3 bwLuminanceWeights{0.2627, 0.6780, 0.0593};
+
 /// Gemeinsame Grundlage: Beschreibung je Instanz.
 class DescribedPointwise : public pipeline::PointwiseStep
 {
@@ -147,6 +151,19 @@ class SaturationStep final : public DescribedPointwise
 {
 public:
     SaturationStep();
+    void emit(pipeline::PixelProgramBuilder& b, const model::ParamSet& p,
+              const pipeline::StepContext& ctx) const override;
+};
+
+/// Ergebnis in Graustufen (Wunsch 10.12.2026, zu LF-KON-03): nur S/W-Negativ, ganz am Ende der
+/// Stufenfolge. Mischt alle Kanäle mit den Luminanzgewichten zu Grau und entfernt so Restfarbe
+/// aus Filmbasis, Licht oder Bearbeitung. Wirkt, solange der Eintrag vorhanden ist (Häkchen im
+/// Reiter Konvertierung); ohne Konvertierung fällt er wie alle S/W-Schritte weg.
+class GrayscaleStep final : public DescribedPointwise
+{
+public:
+    GrayscaleStep();
+    [[nodiscard]] bool isNeutral(const model::ParamSet& /*p*/) const override { return false; }
     void emit(pipeline::PixelProgramBuilder& b, const model::ParamSet& p,
               const pipeline::StepContext& ctx) const override;
 };

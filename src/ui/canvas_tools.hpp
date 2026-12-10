@@ -5,6 +5,8 @@
 #include <QtCore/QPointF>
 #include <QtCore/QRectF>
 #include <QtCore/QSizeF>
+#include <QtCore/QString>
+#include <QtGui/QImage>
 
 #include <functional>
 #include <optional>
@@ -36,6 +38,14 @@ struct ViewMapping
         return {toWidget(QPointF(r.x, r.y)), toWidget(QPointF(r.x + r.w, r.y + r.h))};
     }
 };
+
+/// Lage (autoneg.orientation) auf Rechtecke und Bilder anwenden, wie WarpBuilder::orient: erst
+/// spiegeln, dann q-mal 90° im Uhrzeigersinn. Für Anzeigen, die im ungedrehten Scan gemessen
+/// wurden (Messbereich der Basis), auf der Fläche, die das Bild in seiner Lage zeigt.
+[[nodiscard]] model::NormRect orientRect(const model::NormRect& r, int q, bool flipH, bool flipV);
+/// Umkehrung von orientRect: Rechteck der Fläche → ungedrehter Scan.
+[[nodiscard]] model::NormRect unorientRect(const model::NormRect& r, int q, bool flipH, bool flipV);
+[[nodiscard]] QImage orientImage(const QImage& img, int q, bool flipH, bool flipV);
 
 /// Werkzeug auf der Arbeitsfläche (Architektur 9.14): zeichnet sein Overlay und verarbeitet
 /// die Maus. Ergebnisse gibt es über Rückrufe als Parameter ab, nie als Bilddaten.
@@ -130,6 +140,11 @@ public:
     void setRect(std::optional<model::NormRect> r) { rect_ = r; }
     /// Nur anzeigen (Messbereich), nicht neu aufziehen.
     void setReadOnly(bool on) { readOnly_ = on; }
+    /// Gemessene Pixel (LF-BAS-03): Bild in Größe beliebig, wird über das ganze Quellbild gelegt;
+    /// leer: keine Pixelanzeige.
+    void setOverlay(QImage overlay) { overlay_ = std::move(overlay); }
+    /// Erklärung der Anzeige (ein- und ausschaltbar); leer: keine.
+    void setLegend(QString text) { legend_ = std::move(text); }
     [[nodiscard]] const std::optional<model::NormRect>& rect() const { return rect_; }
 
     void paint(QPainter& p, const ViewMapping& m) override;
@@ -140,6 +155,8 @@ private:
     std::optional<QPointF> start_;
     Picked picked_;
     bool readOnly_ = false;
+    QImage overlay_;
+    QString legend_;
 };
 
 /// Staubretusche mit Formen (LF-EDT-12, K-M10-23). Werkzeuge: Auswählen, Kreis (Klick setzt,
