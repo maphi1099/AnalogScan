@@ -405,3 +405,19 @@ Format je Eintrag:
 - Ursache: Die Build Tools bringen clang-cl nicht in den Pfad; LLVM liegt unter `C:\Program Files\LLVM\bin`.
 - Abhilfe: vor dem Konfigurieren `set PATH=C:\Program Files\LLVM\bin;%PATH%`; nach einem verworfenen Cache `CMakeCache.txt` und `CMakeFiles` löschen und neu konfigurieren.
 - Status: umgangen
+
+## B-49: vcpkg-Bau von `hwloc` scheitert, wenn der Projektpfad ein Leerzeichen enthält
+- Erstmals: 03.12.2026, zuletzt: 03.12.2026, Häufigkeit: 1
+- Plattform: Windows (Projekt unter `C:\Development\Analog Scan\AnalogScan`)
+- Symptom: `cmake --preset windows-release` bricht in „Running vcpkg install“ ab: „building hwloc:x64-windows failed with: BUILD_FAILED“, Autotools-`configure` endet mit Code 77; danach zusätzlich „unable to find a build program corresponding to "Ninja"“ (nur Folgefehler).
+- Ursache: Autotools-Ports (hwloc, Abhängigkeit von oneTBB) vertragen kein Leerzeichen im `--prefix`; vcpkg installiert im Manifest-Modus nach `build/<Bau>/autoneg/vcpkg_installed`, also unter „Analog Scan“. Nachweis: Mit Installationsziel ohne Leerzeichen baut hwloc fehlerfrei.
+- Abhilfe: beim Konfigurieren `-DVCPKG_INSTALLED_DIR=C:/vcpkg/installed-autoneg` angeben (bei einem vorhandenen Cache mit `--fresh`). Alternative: Projekt in einen Pfad ohne Leerzeichen legen.
+- Status: umgangen
+
+## B-50: libjxl baut unter MSVC nicht („_sub_overflow_i32: Bezeichner wurde nicht gefunden“)
+- Erstmals: 10.12.2026, zuletzt: 10.12.2026, Häufigkeit: 2
+- Plattform: Windows (vcpkg `x64-windows`, MSVC 14.44.35207 aus VS Build Tools 17.14.45)
+- Symptom: vcpkg-Bau von `libjxl:x64-windows@0.12.0` bricht nach etwa 15 s ab: `lib/jxl/base/common.h(60): error C3861: "_sub_overflow_i32"`. Gleiches Ergebnis mit vcpkg auf aktuellem Stand und auf dem Baseline-Commit.
+- Ursache: Fehler in libjxl: `common.h` bindet `<intrin.h>` unter `#if JXL_COMPILER_MSVC` ein, das Makro wird aber erst im danach eingebundenen `compiler_specific.h` definiert. `intrin.h` fehlt deshalb immer; `SubOverflow` nutzt für `_MSC_VER >= 1937` trotzdem das Intrinsic. Dass es früher baute, lag vermutlich an einer MSVC-Standardbibliothek, die `intrin.h` indirekt mitbrachte (ungeprüft).
+- Abhilfe: Overlay-Port `cmake/ports/libjxl` (Kopie des Ports am Baseline-Commit) mit `fix-msvc-intrin-include.patch` (`#if defined(_MSC_VER)`). Bei einer neuen Baseline prüfen, ob libjxl korrigiert ist, und das Overlay dann entfernen.
+- Status: umgangen

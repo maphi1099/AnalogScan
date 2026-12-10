@@ -1,0 +1,14 @@
+diff --git a/lib/jxl/base/common.h b/lib/jxl/base/common.h
+index 53d0959..a42c271 100644
+--- a/lib/jxl/base/common.h
++++ b/lib/jxl/base/common.h
+@@ -18,7 +18,8 @@
+ #include <type_traits>
+ #include <vector>
+ 
+-#if JXL_COMPILER_MSVC
++// AutoNeg (BUGS.md B-50): JXL_COMPILER_MSVC ist hier noch nicht definiert
++#if defined(_MSC_VER)
+ #include <intrin.h>
+ #endif
+ 
